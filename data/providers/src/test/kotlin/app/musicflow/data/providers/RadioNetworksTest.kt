@@ -89,21 +89,6 @@ class RadioNetworksTest {
         assertThat(RadioNetworks.toTrack(s).artistLine).isEqualTo("ESKA")
     }
 
-    @Test fun diFmFreeChannelsArtworkAndPlaylist() {
-        val list = NetworkParsers.diFm(res("difm_public3.json"))
-        assertThat(list.map { it.name }).containsExactly("Trance", "Vocal Trance").inOrder()
-        assertThat(list.first().id).isEqualTo("trance")
-        assertThat(list.first().streamUrl).isEqualTo("https://listen.di.fm/public3/trance.pls") // fetched over HTTPS
-        assertThat(list.first().nowPlayingKey).isEqualTo("1")
-        assertThat(list.first().category).isNull()
-        val art = NetworkParsers.diFmImages(res("difm_channels.json"))
-        assertThat(art["trance"]).isEqualTo("https://cdn-images.audioaddict.com/1/2/trance_sq.png?size=500x500&quality=90")
-        assertThat(art).doesNotContainKey("vocaltrance") // not HTTPS
-        assertThat(NetworkParsers.playlistUrls(res("difm_trance.pls")))
-            .containsExactly("http://pub2.diforfree.org:8000/di_trance_hi", "https://pub8.diforfree.org/di_trance_hi").inOrder()
-        assertThat(runCatching { NetworkParsers.diFm("<html>") }.exceptionOrNull()).isInstanceOf(ProviderError.Parsing::class.java)
-    }
-
     /** Serves the saved pages for the networks' hosts and an empty Radio Browser. */
     private val client = OkHttpClient.Builder().addInterceptor(Interceptor { chain ->
         val url = chain.request().url
@@ -114,9 +99,6 @@ class RadioNetworksTest {
             url.encodedPath == "/json/stations.txt" -> res("rmfon_stations.json")
             url.encodedPath.startsWith("/stacje/flash_aac_") -> res("rmfon_streams_9.xml")
             url.host.endsWith("radio-browser.info") -> "[]"
-            url.host == "listen.di.fm" && url.encodedPath.endsWith(".pls") -> res("difm_trance.pls")
-            url.host == "listen.di.fm" -> res("difm_public3.json")
-            url.host == "api.audioaddict.com" -> res("difm_channels.json")
             else -> null
         }
         Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1)
@@ -142,15 +124,6 @@ class RadioNetworksTest {
         val hls = provider.resolve(eska.first().id, AudioQuality.HIGH)
         assertThat(hls.isHls).isTrue()
         assertThat(provider.track(eska.first().id).title).isEqualTo("Radio ESKA")
-
-        // DI.FM: free channel, HTTPS server preferred from its playlist, artwork from the channel data.
-        val di = provider.network(RadioNetwork.DI_FM)
-        assertThat(di.map { it.title }).containsExactly("Trance", "Vocal Trance").inOrder()
-        assertThat(di.first().artworkUrl).startsWith("https://cdn-images.audioaddict.com/")
-        assertThat(di.first().artistLine).isEqualTo("DI.FM")
-        val diStream = provider.resolve(di.first().id, AudioQuality.HIGH)
-        assertThat(diStream.url).isEqualTo("https://pub8.diforfree.org/di_trance_hi")
-        assertThat(diStream.isLive).isTrue()
     }
 }
 
@@ -169,15 +142,6 @@ class RadioNowPlayingTest {
         assertThat(np.title).isEqualTo("Everlasting Love")
         assertThat(np.artist).isEqualTo("Sandra")
         assertThat(np.artworkUrl).isEqualTo("https://i.static.rmf.pl/82/512_512_plyta_5587.jpg")
-    }
-
-    @Test fun diFmNewestTrack() {
-        val np = NetworkParsers.diFmNowPlaying(res("difm_history.json"))!!
-        assertThat(np.title).isEqualTo("Sun & Moon")
-        assertThat(np.artist).isEqualTo("Above & Beyond")
-        assertThat(np.artworkUrl).isEqualTo("https://cdn-images.audioaddict.com/a/b/cover.jpg")
-        assertThat(NetworkParsers.diFmNowPlaying("""[{"type":"advertisement","title":"Ad"}]""")).isNull()
-        assertThat(NetworkParsers.diFmNowPlaying("oops")).isNull()
     }
 
     @Test fun eskaCurrentOrNothing() {

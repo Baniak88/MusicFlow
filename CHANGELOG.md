@@ -3,6 +3,28 @@
 All notable changes are documented here. Format: [Keep a Changelog](https://keepachangelog.com),
 versioning: [SemVer](https://semver.org).
 
+## [1.0.0-beta.28] - 2026-12-01
+
+### Fixed
+- **Shuffle:**
+  - every track of a shuffled list now plays once, starting with the chosen (or random) track;
+    before, a list could stop after about half of it;
+  - tracks added later (Add to queue, autoplay) land among the tracks still to come;
+  - *Play next* plays next while shuffling too;
+  - the queue shows the order tracks will actually play.
+- **Tabs:**
+  - tapping a tab always opens its main page, not a sub-screen left open earlier;
+  - tapping the current tab again returns to its main page, and there scrolls to the top.
+- **Radio volume (e.g. RMF ON, mastered at about −7 LUFS):**
+  - a station no longer starts too loud for the first seconds;
+  - the level measured for each station is remembered, so it starts at its own level next time;
+  - a new station starts at a typical radio level;
+  - switching stations measures the new one from scratch.
+
+### Not added
+- **DI.FM:** its free public streams no longer exist (the servers in its playlists don't
+  resolve), and only account streams remain. Not included.
+
 ## [1.0.0-beta.27] - 2026-11-28
 
 ### Added

@@ -24,7 +24,7 @@ class LiveLoudnessTest {
     }
 
     /** Feeds [seconds] of a 1 kHz stereo sine at [amplitude]; returns the RMS (dBFS) of the last second of output. */
-    private fun run(p: LiveLoudnessProcessor, amplitude: Double, seconds: Int): Double {
+    private fun run(p: LiveLoudnessProcessor, amplitude: Double, seconds: Int, firstSecond: Boolean = false): Double {
         var t = 0L
         var lastSecondSquares = 0.0
         var lastSecondCount = 0
@@ -40,7 +40,7 @@ class LiveLoudnessTest {
             val out = p.output.order(ByteOrder.LITTLE_ENDIAN)
             while (out.remaining() >= 2) {
                 val s = out.short / 32768.0
-                if (n >= seconds * 10 - 10) { lastSecondSquares += s * s; lastSecondCount++ }
+                if (if (firstSecond) n < 10 else n >= seconds * 10 - 10) { lastSecondSquares += s * s; lastSecondCount++ }
             }
         }
         return 10 * log10(lastSecondSquares / lastSecondCount)
@@ -60,6 +60,32 @@ class LiveLoudnessTest {
         val veryQuiet = run(p, amplitude = 0.005, seconds = 40)
         assertThat(p.currentGainDb).isWithin(0.01f).of(LiveLoudnessProcessor.MAX_BOOST_DB.toFloat())
         assertThat(veryQuiet).isLessThan(-30.0)
+    }
+
+    @Test fun rememberedStationStartsAtItsLevelWithoutABlast() {
+        // A very loud station (like RMF ON, about −7 LUFS) measured earlier.
+        val first = processor(live = true).apply { startStation("radio:net/rmf/5", null) }
+        val settled = run(first, amplitude = 0.9, seconds = 40)
+        val remembered = first.measuredLufs!!
+        // Played again: the first second is already at the settled level (no 0 dB start).
+        val again = processor(live = true).apply { startStation("radio:net/rmf/5", remembered) }
+        assertThat(run(again, amplitude = 0.9, seconds = 1, firstSecond = true)).isWithin(1.0).of(settled)
+    }
+
+    @Test fun newStationStartsAtATypicalRadioLevelNotFullVolume() {
+        val p = processor(live = true).apply { startStation("radio:new", null) }
+        run(p, amplitude = 0.9, seconds = 1, firstSecond = true)
+        // Starts cut by target − typical radio level (−14 − −9 = −5 dB), then follows the measurement.
+        assertThat(p.currentGainDb).isLessThan(-4.0f)
+    }
+
+    @Test fun switchingStationsMeasuresTheNewOneFromScratch() {
+        val p = processor(live = true).apply { startStation("radio:loud", null) }
+        run(p, amplitude = 0.9, seconds = 30)
+        val loudLevel = p.measuredLufs!!
+        p.startStation("radio:quiet", null)
+        run(p, amplitude = 0.08, seconds = 30)
+        assertThat(p.measuredLufs!!).isLessThan(loudLevel - 15f)
     }
 
     @Test fun songsAndDisabledNormalisationPassThrough() {

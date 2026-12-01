@@ -30,8 +30,7 @@ import java.util.concurrent.ConcurrentHashMap
 enum class RadioNetwork(val key: String, val displayName: String) {
     OPEN_FM("openfm", "Open FM"),
     RMF_ON("rmf", "RMF ON"),
-    ESKA("eska", "ESKA"),
-    DI_FM("difm", "DI.FM");
+    ESKA("eska", "ESKA");
 
     companion object {
         fun of(key: String) = entries.firstOrNull { it.key == key }
@@ -48,8 +47,6 @@ data class NetworkStation(
     val logoUrl: String?,
     val isHls: Boolean,
     val category: String? = null,
-    /** The network's own id for now-playing lookups, when it differs from [id] (DI.FM channel number). */
-    val nowPlayingKey: String? = null,
 )
 
 /** The song a station announces as playing now (like RDS "radio text"); only what it reports. */
@@ -93,7 +90,6 @@ class RadioNetworks(
                 RadioNetwork.OPEN_FM -> NetworkParsers.openFm(fetch("https://open.fm/"))
                 RadioNetwork.RMF_ON -> NetworkParsers.rmfOn(fetch("https://www.rmfon.pl/json/stations.txt"))
                 RadioNetwork.ESKA -> NetworkParsers.eska(fetch("https://player.eska.pl/"))
-                RadioNetwork.DI_FM -> diFm()
             }
             if (list.isEmpty()) throw ProviderError.Parsing("${network.displayName}: no stations found on the website")
             cache[network] = clock() to list
@@ -105,17 +101,6 @@ class RadioNetworks(
             }
             throw e
         }
-    }
-
-    /**
-     * DI.FM: the free (ad-supported) public channel list; artwork from AudioAddict's channel
-     * data when available. Premium streams (paid listen key) are not used.
-     */
-    private suspend fun diFm(): List<NetworkStation> = coroutineScope {
-        val images = async { runCatching { NetworkParsers.diFmImages(fetch("https://api.audioaddict.com/v1/di/channels")) }.getOrDefault(emptyMap()) }
-        val list = NetworkParsers.diFm(fetch("https://listen.di.fm/public3"))
-        val art = images.await()
-        list.map { s -> s.copy(logoUrl = s.logoUrl ?: art[s.id]) }
     }
 
     /** All networks; a network that fails is left out. */
@@ -142,7 +127,6 @@ class RadioNetworks(
         RadioNetwork.OPEN_FM -> NetworkParsers.openFmNowPlaying(nowDocument("https://open.fm/api/radio/playlist"), s.id)
         RadioNetwork.RMF_ON -> NetworkParsers.rmfNowPlaying(nowDocument("https://www.rmfon.pl/stacje/ajax_playing_main.txt"), s.id)
         RadioNetwork.ESKA -> NetworkParsers.eskaNowPlaying(nowDocument("https://front-api.grupazprmedia.pl/music/v2/now_playing/${s.id.substringBefore('-')}/"))
-        RadioNetwork.DI_FM -> s.nowPlayingKey?.let { channelId -> NetworkParsers.diFmNowPlaying(nowDocument("https://api.audioaddict.com/v1/di/track_history/channel/$channelId")) }
     }
 
     /** Playable URL candidates, best first (RMF ON: MP3 128 kbps servers, then AAC). */
@@ -156,9 +140,6 @@ class RadioNetworks(
                 s.streamUrl,
             ),
         )
-        // DI.FM: the channel's playlist file lists its free public servers.
-        s.network == RadioNetwork.DI_FM && s.streamUrl != null -> NetworkParsers.playlistUrls(fetch(s.streamUrl))
-            .ifEmpty { throw ProviderError.Unavailable("DI.FM lists no free stream for ${s.name}") }
         s.streamUrl != null -> listOf(s.streamUrl)
         s.network == RadioNetwork.RMF_ON -> NetworkParsers.rmfStreams(fetch("https://www.rmfon.pl/stacje/flash_aac_${s.id}.xml.txt"))
             .ifEmpty { throw ProviderError.Unavailable("RMF ON lists no stream for ${s.name}") }
@@ -310,53 +291,6 @@ object NetworkParsers {
 
     private fun unescape(s: String) = s.replace("&amp;", "&").replace("&quot;", "\"").replace("&#39;", "'").replace("&#039;", "'")
         .replace("&rsquo;", "’").replace("&lt;", "<").replace("&gt;", ">")
-
-    /**
-     * DI.FM free channels (`listen.di.fm/public3`): `[{"id":…,"key":"trance","name":"Trance",
-     * "playlist":"…/public3/trance.pls"}]`. The numeric id is kept for the now-playing lookup.
-     */
-    fun diFm(text: String): List<NetworkStation> {
-        val arr = runCatching { json.parseToJsonElement(text) as? kotlinx.serialization.json.JsonArray }.getOrNull()
-            ?: throw ProviderError.Parsing("DI.FM channel list format changed")
-        return arr.mapNotNull { e ->
-            val o = e as? JsonObject ?: return@mapNotNull null
-            val key = o.str("key") ?: return@mapNotNull null
-            val name = o.str("name") ?: return@mapNotNull null
-            val playlist = o.str("playlist")?.let { if (it.startsWith("http://listen.di.fm/")) "https://" + it.removePrefix("http://") else it }
-                ?: return@mapNotNull null
-            NetworkStation(RadioNetwork.DI_FM, key, name, playlist, logoUrl = null, isHls = false, nowPlayingKey = o.str("id"))
-        }
-    }
-
-    /** Channel key → square artwork URL from AudioAddict's channel data (`images.default`, a URI template). */
-    fun diFmImages(text: String): Map<String, String> {
-        val arr = runCatching { json.parseToJsonElement(text) as? kotlinx.serialization.json.JsonArray }.getOrNull() ?: return emptyMap()
-        return arr.mapNotNull { e ->
-            val o = e as? JsonObject ?: return@mapNotNull null
-            val key = o.str("key") ?: return@mapNotNull null
-            val raw = (o["images"] as? JsonObject)?.str("square") ?: (o["images"] as? JsonObject)?.str("default") ?: o.str("asset_url") ?: return@mapNotNull null
-            val url = raw.substringBefore('{').let { if (it.startsWith("//")) "https:$it" else it }
-            if (!url.startsWith("https://")) return@mapNotNull null
-            key to (if ('?' in url) url else "$url?size=500x500&quality=90")
-        }.toMap()
-    }
-
-    /** DI.FM track history of a channel, newest first; the first music track is what plays now. */
-    fun diFmNowPlaying(text: String): NowPlaying? {
-        val arr = runCatching { json.parseToJsonElement(text) as? kotlinx.serialization.json.JsonArray }.getOrNull() ?: return null
-        val o = arr.firstOrNull() as? JsonObject ?: return null
-        if (o.str("type")?.let { it != "track" } == true) return null // station IDs / adverts
-        val title = o.str("title") ?: o.str("display_title") ?: return null
-        val artist = o.str("artist") ?: o.str("display_artist")
-        val art = o.str("art_url")?.substringBefore('{')?.let { if (it.startsWith("//")) "https:$it" else it }?.takeIf { it.startsWith("https://") }
-        return NowPlaying(title, artist, art)
-    }
-
-    /** Stream URLs from a PLS or M3U playlist file, in the file's order. */
-    fun playlistUrls(text: String): List<String> = text.lineSequence().map { it.trim() }
-        .mapNotNull { line -> if (line.matches(Regex("(?i)^File\\d+=.*"))) line.substringAfter('=').trim() else line.takeIf { it.startsWith("http", ignoreCase = true) } }
-        .filter { it.startsWith("http://", ignoreCase = true) || it.startsWith("https://", ignoreCase = true) }
-        .distinct().toList()
 
     /**
      * Stations whose name (or network name + name) matches the query words. "rmf" lists all of

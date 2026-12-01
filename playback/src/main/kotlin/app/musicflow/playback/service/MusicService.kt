@@ -350,6 +350,23 @@ class MusicService : MediaLibraryService() {
 
     private fun currentIndex() = player.currentMediaItemIndex
 
+    private var loudnessStation: String? = null
+    private val stationLevels by lazy { getSharedPreferences("radio_loudness", MODE_PRIVATE) }
+
+    /** Remembers the level measured for the station that played, and starts [station] at its own. */
+    private fun startStationLoudness(station: String?) {
+        rememberStationLevel()
+        loudnessStation = station
+        liveLoudness.startStation(station, station?.let { id -> stationLevels.getFloat(id, Float.NaN).takeIf { !it.isNaN() } })
+        liveLoudness.live = station != null
+    }
+
+    private fun rememberStationLevel() {
+        val id = loudnessStation ?: return
+        val lufs = liveLoudness.measuredLufs ?: return
+        stationLevels.edit().putFloat(id, lufs).apply()
+    }
+
     /** Shuffle from the current track: it plays now, then every other queued track once. */
     private fun reshuffleFromCurrent() {
         if (!player.shuffleModeEnabled || player.mediaItemCount == 0) return
@@ -378,7 +395,7 @@ class MusicService : MediaLibraryService() {
             }
             if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO) consecutiveAutoSkips = 0
             runtime.update { it.copy(stream = null, format = null, loudnessSource = null) }
-            liveLoudness.live = mediaItem?.mediaId?.startsWith("radio:") == true
+            startStationLoudness(mediaItem?.mediaId?.takeIf { it.startsWith("radio:") })
             watchNowPlaying()
             refreshNormalizationFromStream()
             effects.ensureActive()
@@ -685,6 +702,7 @@ class MusicService : MediaLibraryService() {
     }
 
     override fun onDestroy() {
+        rememberStationLevel()
         runtime.prefetcher = null
         finishListening(userSkipped = false, now = System.currentTimeMillis())
         persistPosition()

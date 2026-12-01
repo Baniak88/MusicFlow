@@ -25,6 +25,10 @@ import kotlin.math.tan
  * * Gain: target − level, limited to [−15, +9] dB, changed at most [SLEW_DB_PER_S] (no
  *   pumping). Boosts go through a soft limiter so peaks never clip.
  *
+ * Start of a station: the gain is set at once (no ramp from 0 dB, which made a loud station blast
+ * for a second or two) from the level measured last time for that station ([startStation]),
+ * or from a typical radio level when it is new; the measurement then refines it.
+ *
  * Only active while [live] is true (the service sets it for radio items); otherwise it passes
  * audio through untouched. 16-bit PCM only (the app disables float output).
  */
@@ -35,6 +39,16 @@ class LiveLoudnessProcessor : BaseAudioProcessor() {
 
     /** Target loudness (LUFS), or null when normalisation is off. */
     @Volatile var targetLufs: Float? = -14f
+
+    @Volatile private var station: String? = null
+    @Volatile private var stationStartLufs: Double? = null
+    private var appliedStation: String? = null
+
+    /** Called by the service when a station starts: its id and the level remembered for it, if any. */
+    fun startStation(id: String?, rememberedLufs: Float?) {
+        stationStartLufs = rememberedLufs?.toDouble()
+        station = id
+    }
 
     /** Current applied gain in dB (for diagnostics / the player's info line). */
     @Volatile var currentGainDb: Float = 0f
@@ -91,9 +105,18 @@ class LiveLoudnessProcessor : BaseAudioProcessor() {
         val input = inputBuffer.order(ByteOrder.LITTLE_ENDIAN)
         val target = targetLufs
         val active = live && target != null
-        if (active != wasLive) {
+        val st = station
+        if (active != wasLive || (active && st != appliedStation)) {
             wasLive = active
+            appliedStation = st
             resetMeasurement() // a new station: measure from scratch
+            if (active) {
+                // Start at the expected level right away instead of ramping down from 0 dB.
+                val start = stationStartLufs ?: TYPICAL_RADIO_LUFS
+                desiredDb = (target!! - start).coerceIn(MAX_CUT_DB, MAX_BOOST_DB)
+                gainDb = desiredDb
+                if (stationStartLufs != null) { level = start; measuredLufs = start.toFloat() }
+            }
         }
         val frameBytes = 2 * channels
         val frames = remaining / frameBytes
@@ -204,6 +227,8 @@ class LiveLoudnessProcessor : BaseAudioProcessor() {
         const val MAX_CUT_DB = -15.0
         /** Gain change limit after warm-up (dB/s); 4× faster during the first seconds. */
         const val SLEW_DB_PER_S = 1.5
+        /** Typical loudness of FM-processed web radio, used before a new station was measured. */
+        const val TYPICAL_RADIO_LUFS = -9.0
         private const val WARMUP_MS = 4_000L
         private const val ABSOLUTE_GATE = -70.0
         private const val RELATIVE_GATE_DB = 10.0

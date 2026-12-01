@@ -81,7 +81,6 @@ fun categoryLabel(c: ExploreCategory): String = stringResource(
         ExploreCategory.RADIO_OPEN_FM -> R.string.cat_radio_open_fm
         ExploreCategory.RADIO_RMF_ON -> R.string.cat_radio_rmf_on
         ExploreCategory.RADIO_ESKA -> R.string.cat_radio_eska
-        ExploreCategory.RADIO_DI_FM -> R.string.cat_radio_di_fm
         ExploreCategory.RADIO_SUNSHINE_LIVE -> R.string.cat_radio_sunshine_live
         ExploreCategory.RADIO_LOCAL -> R.string.cat_radio_local
         ExploreCategory.RADIO_WORLD -> R.string.cat_radio_world
