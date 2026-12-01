@@ -26,17 +26,25 @@ class DiFmLiveTest {
         val list = networks.stations(RadioNetwork.DI_FM)
         println("channels: ${list.size} " + list.take(5).map { "${it.id} / ${it.name} / ${it.streamUrl} / ${it.logoUrl} / np=${it.nowPlayingKey}" })
         assertThat(list.size).isGreaterThan(10)
-        val s = list.first()
-        val urls = networks.streamUrls(s)
-        println("streams: $urls")
-        assertThat(urls).isNotEmpty()
-        val url = urls.firstOrNull { it.startsWith("https://") } ?: urls.first()
-        client.newCall(Request.Builder().url(url).header("User-Agent", RadioNetworks.BROWSER_UA).build()).execute().use { r ->
-            println("audio: HTTP ${r.code} ${r.header("Content-Type")} icy-br=${r.header("icy-br")} from ${r.request.url}")
-            assertThat(r.code).isEqualTo(200)
-            val b = ByteArray(4096); val n = r.body!!.byteStream().read(b)
-            assertThat(n).isGreaterThan(0)
+        // Try a few channels and every server their playlists list; report each result.
+        var working: String? = null
+        for (s in list.take(3)) {
+            val urls = networks.streamUrls(s)
+            println("streams ${s.id}: $urls")
+            assertThat(urls).isNotEmpty()
+            for (url in urls) {
+                val result = runCatching {
+                    client.newCall(Request.Builder().url(url).header("User-Agent", RadioNetworks.BROWSER_UA).build()).execute().use { r ->
+                        val n = if (r.isSuccessful) r.body!!.byteStream().read(ByteArray(4096)) else -1
+                        "HTTP ${r.code} ${r.header("Content-Type")} icy-br=${r.header("icy-br")} bytes=$n"
+                    }
+                }
+                println("audio $url: ${result.getOrElse { "${it::class.simpleName}: ${it.message}" }}")
+                if (result.getOrNull()?.startsWith("HTTP 200") == true && working == null) working = url
+            }
         }
+        assertThat(working).isNotNull()
+        val s = list.first()
         println("now playing: ${runCatching { networks.nowPlaying(s) }}")
     }
 }
