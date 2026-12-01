@@ -3,6 +3,14 @@
 All notable changes are documented here. Format: [Keep a Changelog](https://keepachangelog.com),
 versioning: [SemVer](https://semver.org).
 
+## [1.2.2] - 2026-12-01
+
+### Fixed
+- **Add to queue and Play next now play when nothing is playing.** Before, playback started only
+  if the queue was completely empty. After the previous queue had finished, or had stopped on an
+  error, the songs were added but stayed silent, and Play started the old queue from its first
+  song. Now playback starts at the added song. A paused player stays paused.
+
 ## [1.2.1] - 2026-12-01
 
 ### Changed

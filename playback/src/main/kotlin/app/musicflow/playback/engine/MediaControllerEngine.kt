@@ -172,7 +172,8 @@ class MediaControllerEngine @Inject constructor(
 
     override fun playNext(track: Track) = withController { c ->
         if (c.mediaItemCount == 0) { play(listOf(track)); return@withController }
-        c.addMediaItem(c.currentMediaItemIndex + 1, MediaItems.toMediaItem(track))
+        scope.launch { runCatching { library.rememberAll(listOf(track)) } }
+        app.musicflow.playback.queue.QueueOps.playNext(c, MediaItems.toMediaItem(track))
     }
 
     override fun prefetch(tracks: List<Track>) {
@@ -186,9 +187,8 @@ class MediaControllerEngine @Inject constructor(
     }
 
     override fun addToQueue(tracks: List<Track>) = withController { c ->
-        val wasEmpty = c.mediaItemCount == 0
-        c.addMediaItems(items(tracks))
-        if (wasEmpty) { c.prepare(); c.play() }
+        scope.launch { runCatching { library.rememberAll(tracks) } }
+        app.musicflow.playback.queue.QueueOps.addToQueue(c, items(tracks))
     }
 
     override fun togglePlayPause() = withController { c ->
