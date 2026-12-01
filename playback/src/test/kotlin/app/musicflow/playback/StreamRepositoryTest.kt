@@ -73,6 +73,18 @@ class StreamRepositoryTest {
         assertThat(altCalls).isEqualTo(1)
     }
 
+    @Test fun playerRequestsByIdAlsoFallBack() = runTest {
+        // The data source knows only the id: the track comes from the lookup.
+        var seen: Track? = null
+        val repo = StreamRepository(
+            { _, _ -> throw ProviderError.Restricted(ProviderError.Restricted.Reason.AGE) }, { AudioQuality.HIGH }, DiagnosticsLog(),
+            alternative = { t, _ -> seen = t; stream("topic-upload", null) },
+            trackLookup = { Track(it, "Song", durationMs = 1000) },
+        )
+        assertThat(repo.resolve(id).url).isEqualTo("topic-upload")
+        assertThat(seen?.title).isEqualTo("Song")
+    }
+
     @Test fun botCheckFallsBackButOtherRateLimitsDoNot() = runTest {
         val track = Track(id, "Song", durationMs = 1000)
         val alt: suspend (Track, ProviderError) -> ResolvedStream? = { _, _ -> stream("audius", null) }

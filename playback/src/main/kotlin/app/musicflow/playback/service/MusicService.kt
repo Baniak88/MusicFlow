@@ -134,6 +134,8 @@ class MusicService : MediaLibraryService() {
             diagnostics = diagnostics,
             // Whole search within the resolver's 45 s limit (else the error would look like a network drop).
             alternative = { t, e -> localAlternative(t) ?: kotlinx.coroutines.withTimeoutOrNull(36_000) { onlineAlternative(t, e) } },
+            // The player asks by id only; every queued track is remembered in the library first.
+            trackLookup = { id -> queueTracks[id.value] ?: library.cachedTrack(id) },
         )
         runtime.prefetcher = { t -> streams.resolve(t.id, t) }
         // A download added or deleted changes where a track plays from: forget its cached stream.
@@ -374,6 +376,13 @@ class MusicService : MediaLibraryService() {
 
     private fun currentIndex() = player.currentMediaItemIndex
 
+    /** Tracks in the queue by id, for resolver threads (the player itself is main-thread only). */
+    @Volatile private var queueTracks: Map<String, Track> = emptyMap()
+
+    private fun snapshotQueue() {
+        queueTracks = (0 until player.mediaItemCount).mapNotNull { MediaItems.toTrack(player.getMediaItemAt(it)) }.associateBy { it.id.value }
+    }
+
     private var loudnessStation: String? = null
     private val stationLevels by lazy { getSharedPreferences("radio_loudness", MODE_PRIVATE) }
 
@@ -452,7 +461,7 @@ class MusicService : MediaLibraryService() {
         }
 
         override fun onTimelineChanged(timeline: Timeline, reason: Int) {
-            if (reason == Player.TIMELINE_CHANGE_REASON_PLAYLIST_CHANGED) { schedulePersist(); maybeContinueQueue() }
+            if (reason == Player.TIMELINE_CHANGE_REASON_PLAYLIST_CHANGED) { snapshotQueue(); schedulePersist(); maybeContinueQueue() }
         }
 
         override fun onRepeatModeChanged(repeatMode: Int) = schedulePersist()

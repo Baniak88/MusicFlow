@@ -3,6 +3,15 @@
 All notable changes are documented here. Format: [Keep a Changelog](https://keepachangelog.com),
 versioning: [SemVer](https://semver.org).
 
+## [1.1.4] - 2026-12-01
+
+### Fixed
+- **Finding another source now works during playback.** The player asked for streams by id
+  only, so the search for the same song elsewhere never ran while a song was playing (only when
+  the next song was being prepared). This covers the YouTube Music "Topic" upload, SoundCloud,
+  Audius and on-device copies. The resolver now gets the song's title, artist and duration from
+  the queue or the library, including songs added by autoplay.
+
 ## [1.1.3] - 2026-12-01
 
 ### Fixed
