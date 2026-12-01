@@ -28,6 +28,8 @@ versioning: [SemVer](https://semver.org).
   mobile data, marked *Waiting for Wi-Fi*.
 
 ### Fixed
+- **Readable diagnostics:** the exported log names errors by their real class, e.g.
+  `ProviderError$Restricted`, instead of shortened codes such as "ns3" or "hp4".
 - **Age-restricted and other refused songs can be downloaded.** The download is taken from
   another upload of the same song (YouTube Music "Topic" audio, or Audius), with the same
   matching rule as playback.

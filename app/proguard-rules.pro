@@ -24,3 +24,7 @@
 -dontwarn org.conscrypt.**
 -dontwarn org.bouncycastle.**
 -dontwarn org.openjsse.**
+
+# --- Readable diagnostics: keep the names of exception classes (e.g. ProviderError.Restricted
+# instead of "ns3") so exported logs say what went wrong. Code inside them is still optimised.
+-keepnames class * extends java.lang.Throwable
