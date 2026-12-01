@@ -105,26 +105,28 @@ jobs:
           if ls app/build/outputs/apk/release/app-release.apk >/dev/null 2>&1; then
             cp app/build/outputs/apk/release/app-release.apk "dist/MusicFlow-$V.apk"
           else
-            # No release signing secrets: publish the optimised test build (".beta", test key).
-            cp app/build/outputs/apk/beta/app-beta.apk "dist/MusicFlow-$V-beta.apk"
+            # No release signing secrets: publish the optimised build signed with the project's
+            # test key (".beta" application id, so installed copies keep updating in place).
+            cp app/build/outputs/apk/beta/app-beta.apk "dist/MusicFlow-$V.apk"
+            echo "TEST_KEY_BUILD=true" >> "$GITHUB_ENV"
           fi
           (cd dist && sha256sum *.apk > SHA256SUMS.txt)
 
-      # Guard: a beta must be signed like the previous beta, or it cannot install as an update.
-      - name: Check signature matches the previous beta
-        if: hashFiles('dist/*-beta.apk') != ''
+      # Guard: a test-key build must be signed like the previous one, or it cannot install as an update.
+      - name: Check signature matches the previous build
+        if: env.TEST_KEY_BUILD == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           APKSIGNER=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)apksigner
           cert() { "$APKSIGNER" verify --print-certs "$1" | sed -n 's/.*certificate SHA-256 digest: //p' | head -1; }
-          NEW=$(cert dist/*-beta.apk)
+          NEW=$(cert dist/MusicFlow-*.apk)
           echo "New beta certificate SHA-256: $NEW"
           # Newest beta by version number (the API's order is not guaranteed to be by version).
-          PREV=$(gh api "repos/${{ github.repository }}/releases?per_page=50" --jq '[.[] | select(.draft|not) | select(any(.assets[]?; .name | endswith("-beta.apk"))) | .tag_name | select(. != "${{ steps.version.outputs.tag }}")] | sort_by(capture("(?<a>[0-9]+)[.](?<b>[0-9]+)[.](?<c>[0-9]+)(-beta[.](?<d>[0-9]+))?") | [(.a|tonumber), (.b|tonumber), (.c|tonumber), ((.d // "999999")|tonumber)]) | last // empty')
+          PREV=$(gh api "repos/${{ github.repository }}/releases?per_page=50" --jq '[.[] | select(.draft|not) | select(any(.assets[]?; .name | (endswith(".apk") and (contains("-debug") | not)))) | .tag_name | select(. != "${{ steps.version.outputs.tag }}")] | sort_by(capture("(?<a>[0-9]+)[.](?<b>[0-9]+)[.](?<c>[0-9]+)(-beta[.](?<d>[0-9]+))?") | [(.a|tonumber), (.b|tonumber), (.c|tonumber), ((.d // "999999")|tonumber)]) | last // empty')
           if [ -z "$PREV" ]; then echo "No previous beta release."; exit 0; fi
-          mkdir -p prev && gh release download "$PREV" -R "${{ github.repository }}" -p "*-beta.apk" -D prev
-          OLD=$(cert prev/*-beta.apk)
+          mkdir -p prev && gh release download "$PREV" -R "${{ github.repository }}" -p "MusicFlow-*.apk" -D prev
+          OLD=$(cert "$(ls prev/MusicFlow-*.apk | head -1)")
           echo "Previous ($PREV) certificate SHA-256: $OLD"
           if [ "$NEW" != "$OLD" ]; then
             if [ "${{ github.event.inputs.new_signing_key }}" = "true" ]; then

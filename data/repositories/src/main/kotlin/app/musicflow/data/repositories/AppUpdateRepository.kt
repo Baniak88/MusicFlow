@@ -86,10 +86,15 @@ class AppUpdateRepository internal constructor(
 
     val installed: AppVersion? get() = AppVersion.parse(appInfo.versionName)
 
-    /** Test builds (debug/beta) follow beta APKs; release builds follow final APKs only. */
+    /**
+     * The published build ("beta" build type, project test key) is named `MusicFlow-<version>.apk`
+     * (older releases: `-beta.apk`); debug builds follow `-debug.apk`. Store-signed release builds
+     * follow plain APKs only.
+     */
     private fun wantsAsset(name: String): Boolean = when (appInfo.buildType) {
         "release" -> name.endsWith(".apk") && !name.contains("-beta") && !name.contains("-debug")
-        else -> name.endsWith("-beta.apk") || name.endsWith("-debug.apk")
+        "debug" -> name.endsWith("-debug.apk")
+        else -> name.endsWith(".apk") && !name.contains("-debug")
     }
 
     suspend fun check(force: Boolean = false): Result<UpdateInfo?> {

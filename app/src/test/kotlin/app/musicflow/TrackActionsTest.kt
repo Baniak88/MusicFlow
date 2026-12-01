@@ -80,4 +80,27 @@ class TrackActionsTest {
         val entries = runBlocking { playlists.entries(p.id).first() }
         assertEquals(listOf("Song 2"), entries.map { it.track.title })
     }
+
+    @Config(qualifiers = "w393dp-h852dp-xhdpi")
+    @Test fun aPlaylistOffersDownloadAll() {
+        val yt = (1..2).map { Track(MediaId("yt:vid$it"), "Video $it", durationMs = 200_000) }
+        runBlocking { val id = playlists.create("Offline mix"); playlists.add(id, yt) }
+        compose.onNodeWithTag("tab_library").performClick()
+        waitText("Offline mix")
+        compose.onAllNodesWithText("Offline mix")[0].performClick()
+        compose.waitUntil(10_000) { compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("Download all")).fetchSemanticsNodes().isNotEmpty() }
+        compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("Download all"))[0].performClick()
+        waitText("Downloading 2 tracks")
+    }
+
+    @Config(qualifiers = "w393dp-h852dp-xhdpi")
+    @Test fun aPlaylistWithNothingDownloadableSaysSo() {
+        runBlocking { val id = playlists.create("Radio only"); playlists.add(id, listOf(Track(MediaId("radio:abc"), "Some station"))) }
+        compose.onNodeWithTag("tab_library").performClick()
+        waitText("Radio only")
+        compose.onAllNodesWithText("Radio only")[0].performClick()
+        compose.waitUntil(10_000) { compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("Download all")).fetchSemanticsNodes().isNotEmpty() }
+        compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("Download all"))[0].performClick()
+        waitText("Nothing here can be downloaded (radio and SoundCloud can't be saved)")
+    }
 }

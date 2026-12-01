@@ -380,8 +380,9 @@ class ListDownloadsViewModel @Inject constructor(
 fun rememberListDownload(tracks: List<Track>, vm: ListDownloadsViewModel = androidx.hilt.navigation.compose.hiltViewModel()): Pair<(() -> Unit)?, Boolean> {
     LibraryEventsEffect(vm.events)
     val ids by vm.downloadedIds.collectAsStateWithLifecycle()
+    if (tracks.isEmpty()) return null to false
+    // Always shown on a list with songs: when none can be saved (radio, SoundCloud), tapping says so.
     val downloadable = androidx.compose.runtime.remember(tracks) { vm.downloadable(tracks) }
-    if (downloadable.isEmpty()) return null to false
-    val all = downloadable.all { it.id.value in ids }
+    val all = downloadable.isNotEmpty() && downloadable.all { it.id.value in ids }
     return { vm.downloadAll(tracks) } to all
 }

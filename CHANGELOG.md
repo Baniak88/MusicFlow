@@ -3,6 +3,19 @@
 All notable changes are documented here. Format: [Keep a Changelog](https://keepachangelog.com),
 versioning: [SemVer](https://semver.org).
 
+## [1.1.1] - 2026-12-01
+
+### Changed
+- **No "beta" in release files:**
+  - the APK is now named `MusicFlow-<version>.apk`;
+  - the built-in updater follows these names, and still the older `-beta.apk` ones.
+  - It is the same build, signed with the same key, so it installs over 1.1.0.
+  - 1.1.0 looks only for the old names, so install 1.1.1 from GitHub once; later versions
+    update from inside the app again.
+- **Download all is always shown** on albums, playlists, artist pages and Liked songs that have
+  songs. When none of them can be saved (radio, SoundCloud), tapping it says so instead of the
+  button being hidden.
+
 ## [1.1.0] - 2026-12-01
 
 ### Added
