@@ -94,17 +94,23 @@ class HomeViewModel @Inject constructor(
             connectivity.status.map { it.isConnected }.distinctUntilChanged().drop(1).collect { if (it) refresh() }
         }
         viewModelScope.launch {
-            settings.settings.map { it.youtubeProviderEnabled to it.discoveryMode }.distinctUntilChanged().drop(1).collect { refresh() }
+            settings.settings.map { Triple(it.youtubeProviderEnabled, it.discoveryMode, it.youtubeConsent) }.distinctUntilChanged().drop(1).collect { refresh() }
         }
     }
 
     fun refresh() {
         viewModelScope.launch {
+            val s0 = settings.current()
+            // Instant start: the last Home is shown at once and replaced when the fresh one is ready.
+            if (_online.value !is OnlineState.Loaded && s0.youtubeProviderEnabled) {
+                home.cached()?.let { _online.value = OnlineState.Loaded(it) }
+            }
             if (_online.value is OnlineState.Loaded) _refreshing.value = true else _online.value = OnlineState.Loading
             val s = settings.current()
             _online.value = if (!s.youtubeProviderEnabled) OnlineState.Disabled else app.musicflow.core.common.runCatchingCancellable { home.load() }.fold(
                 onSuccess = { playback.prefetch(it.quickPicks); OnlineState.Loaded(it) },
-                onFailure = { OnlineState.Failed(it) },
+                // Keep showing the cached Home when the refresh fails (offline, provider hiccup).
+                onFailure = { e -> (_online.value as? OnlineState.Loaded) ?: OnlineState.Failed(e) },
             )
             _refreshing.value = false
         }

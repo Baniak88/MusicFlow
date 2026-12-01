@@ -11,6 +11,7 @@ no account and no server of its own.**
 | Listening history (track, time, listened ms, completed/skipped) | Room | History, "most played", on-device recommendations | Settings → Delete listening history; or turn off *Save listening history* |
 | Search history | Room | Suggestions | Settings → Delete search history, or per entry |
 | Playback queue & position | Room + SharedPreferences | Resume where you left off | Clearing the queue |
+| Last Home page (recommended songs, mixes, albums; titles and links only) | App files dir (`home_cache.json`) | Instant start | Replaced on every refresh; Clearing app data |
 | Measured loudness per radio station (one number per station id) | SharedPreferences | A station starts at its own level instead of a loud first second | Clearing app data |
 | Settings | DataStore | Preferences | Uninstall / clear data |
 | Audio cache, artwork cache | App cache dir | Fewer downloads | Settings → Clear audio cache |

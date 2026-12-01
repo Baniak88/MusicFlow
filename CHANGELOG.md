@@ -13,6 +13,9 @@ versioning: [SemVer](https://semver.org).
   - with this on, MusicFlow sends YouTube's consent answer, which holds no identifier, and gets
     the real YouTube Music mixes;
   - NewPipe offers the same switch.
+- **Home opens instantly:**
+  - the last Home is remembered and shown at once, then replaced by a fresh one when it is ready;
+  - offline, or when a refresh fails, the last Home stays instead of an error.
 - **Skipped songs are explained.** When a song cannot be played from any source and the player
   moves on, a message says which song and why, e.g. *Skipped "…": age-restricted*. This also
   applies when you are offline and the player jumps to the next downloaded song.

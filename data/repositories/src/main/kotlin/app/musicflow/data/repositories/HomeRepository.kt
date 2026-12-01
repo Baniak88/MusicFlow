@@ -18,8 +18,10 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /** A personalised mix built from one seed artist. */
+@kotlinx.serialization.Serializable
 data class Mix(val title: String, val seedArtist: String, val artworkUrl: String?, val tracks: List<Track>)
 
+@kotlinx.serialization.Serializable
 data class OnlineHome(
     val quickPicks: List<Track> = emptyList(),
     val mixes: List<Mix> = emptyList(),
@@ -28,8 +30,12 @@ data class OnlineHome(
     val newReleases: List<PlaylistSummary> = emptyList(),
     val discover: List<Track> = emptyList(),
     val suggestedArtists: List<Artist> = emptyList(),
-    val failures: List<Throwable> = emptyList(),
-)
+    @kotlinx.serialization.Transient val failures: List<Throwable> = emptyList(),
+    /** When this was built (epoch ms); shown from the cache until a fresh one arrives. */
+    val builtAt: Long = 0,
+) {
+    val isEmpty: Boolean get() = quickPicks.isEmpty() && mixes.isEmpty() && trending.isEmpty() && discover.isEmpty()
+}
 
 /**
  * Builds the online parts of Home from real provider data, personalised with the local
@@ -38,12 +44,30 @@ data class OnlineHome(
  */
 @Singleton
 class HomeRepository @Inject constructor(
+    @dagger.hilt.android.qualifiers.ApplicationContext private val context: android.content.Context,
     private val db: MusicFlowDatabase,
     private val catalog: CatalogRepository,
     private val settings: SettingsRepository,
     private val diagnostics: DiagnosticsLog,
 ) {
     private val engine = RecommendationEngine()
+    private val json = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
+    private val cacheFile get() = java.io.File(context.filesDir, "home_cache.json")
+
+    /** The last Home that was built, for an instant start (null when none or unreadable). */
+    suspend fun cached(): OnlineHome? = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+        runCatching { cacheFile.takeIf { it.exists() }?.readText()?.let { json.decodeFromString(OnlineHome.serializer(), it) } }
+            .getOrNull()?.takeIf { !it.isEmpty }
+    }
+
+    private suspend fun saveCache(home: OnlineHome) = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+        if (home.isEmpty) return@withContext
+        runCatching {
+            val tmp = java.io.File(context.filesDir, "home_cache.json.tmp")
+            tmp.writeText(json.encodeToString(OnlineHome.serializer(), home))
+            tmp.renameTo(cacheFile)
+        }.onFailure { diagnostics.w("home", "Home not cached: ${it.message}") }
+    }
     private val monthMs = 30L * 24 * 3600 * 1000
 
     suspend fun profile(now: Long = System.currentTimeMillis()): RecommendationEngine.Profile {
@@ -125,6 +149,7 @@ class HomeRepository @Inject constructor(
             .take(10)
 
         OnlineHome(
+            builtAt = now,
             quickPicks = quickPicks,
             mixes = mixes,
             recommendedAlbums = safe("albums", albumsD.await(), emptyList()).distinctBy { it.id }.take(12),
@@ -134,6 +159,6 @@ class HomeRepository @Inject constructor(
             discover = discover,
             suggestedArtists = suggestedArtists,
             failures = failures,
-        )
+        ).also { saveCache(it) }
     }
 }
