@@ -3,6 +3,7 @@ package app.musicflow.feature.library
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.background
 import app.musicflow.core.designsystem.component.glass
+import androidx.compose.material.icons.rounded.DownloadDone
 import androidx.compose.material.icons.rounded.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -113,7 +114,10 @@ fun LibraryScreen(contentPadding: PaddingValues, vm: LibraryViewModel = hiltView
                     Shortcut(Icons.Rounded.TrendingUp, stringResource(R.string.lib_most_played), null, Modifier.weight(1f)) { nav.openLibrarySection(LibrarySection.MOST_PLAYED) }
                     Shortcut(Icons.Rounded.History, stringResource(R.string.lib_history), null, Modifier.weight(1f)) { nav.openLibrarySection(LibrarySection.HISTORY) }
                 }
-                Shortcut(Icons.Rounded.PhoneAndroid, stringResource(R.string.lib_local), null, Modifier.fillMaxWidth()) { nav.openLibrarySection(LibrarySection.LOCAL) }
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Shortcut(Icons.Rounded.DownloadDone, stringResource(R.string.lib_downloads), null, Modifier.weight(1f)) { nav.openLibrarySection(LibrarySection.DOWNLOADS) }
+                    Shortcut(Icons.Rounded.PhoneAndroid, stringResource(R.string.lib_local), null, Modifier.weight(1f)) { nav.openLibrarySection(LibrarySection.LOCAL) }
+                }
             }
         }
         item {

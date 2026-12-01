@@ -32,6 +32,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -46,6 +48,8 @@ sealed interface LibraryEvent {
     data class OpenPlaylist(val id: Long) : LibraryEvent
     /** Confirmation for "Play next" ([next]) / "Add to queue". */
     data class Queued(val title: String, val next: Boolean) : LibraryEvent
+    /** [count] tracks were added to the downloads ("Library → Downloaded" shows progress). */
+    data class Downloading(val count: Int) : LibraryEvent
 }
 
 @HiltViewModel
@@ -142,6 +146,7 @@ class UserPlaylistViewModel @Inject constructor(
 sealed interface SectionContent {
     data class Tracks(val tracks: List<Track>) : SectionContent
     data class History(val entries: List<HistoryEntry>) : SectionContent
+    data class Downloads(val tracks: List<Track>, val pending: List<Pair<Track, app.musicflow.playback.download.DownloadProgress>>, val usedBytes: Long) : SectionContent
     data object NeedsPermission : SectionContent
     data object Loading : SectionContent
 }
@@ -153,6 +158,7 @@ class LibrarySectionViewModel @Inject constructor(
     private val library: LibraryRepository,
     private val local: LocalMusicProvider,
     private val playback: PlaybackEngine,
+    private val downloads: app.musicflow.playback.download.TrackDownloads,
 ) : ViewModel() {
     val section = LibrarySection.valueOf(savedState.get<String>("section") ?: LibrarySection.FAVORITES.name)
     val localPermission: String = local.requiredPermission
@@ -164,6 +170,13 @@ class LibrarySectionViewModel @Inject constructor(
             LibrarySection.RECENT -> library.recentlyPlayed(100).map { SectionContent.Tracks(it) }
             LibrarySection.MOST_PLAYED -> library.mostPlayed(100).map { SectionContent.Tracks(it) }
             LibrarySection.HISTORY -> library.history(500).map { SectionContent.History(it) }
+            LibrarySection.DOWNLOADS -> downloads.state.map { s ->
+                SectionContent.Downloads(
+                    downloads.tracks(s),
+                    s.pending.mapNotNull { (id, p) -> downloads.pendingTrack(id)?.let { it to p } },
+                    s.usedBytes,
+                )
+            }
             LibrarySection.LOCAL -> if (!local.hasPermission()) flowOf(SectionContent.NeedsPermission)
                 else kotlinx.coroutines.flow.flow { emit(SectionContent.Loading); emit(SectionContent.Tracks(local.scan())) }
         }
@@ -171,6 +184,9 @@ class LibrarySectionViewModel @Inject constructor(
 
     fun refresh() { reload.value++ }
     fun clearHistory() = viewModelScope.launch { library.clearHistory() }
+    fun deleteAllDownloads() = viewModelScope.launch { downloads.deleteAll() }
+    fun retryDownload(t: Track) { downloads.cancel(t.id); downloads.download(listOf(t)) }
+    fun cancelDownload(t: Track) = downloads.cancel(t.id)
     fun play(tracks: List<Track>, index: Int, shuffle: Boolean = false, source: String? = null) = playback.play(tracks, index, shuffle, source)
 }
 
@@ -282,6 +298,7 @@ class TrackMenuViewModel @Inject constructor(
     private val library: LibraryRepository,
     private val playlists: PlaylistRepository,
     private val playback: PlaybackEngine,
+    private val downloads: app.musicflow.playback.download.TrackDownloads,
 ) : ViewModel() {
     val userPlaylists = playlists.playlists.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
     private val _events = MutableSharedFlow<LibraryEvent>(extraBufferCapacity = 4)
@@ -293,6 +310,24 @@ class TrackMenuViewModel @Inject constructor(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
 
     fun bind(track: Track) { current.value = track }
+
+    /** Download state of the track the menu is open for (null: it cannot be downloaded). */
+    val download: StateFlow<TrackDownloadUi?> = kotlinx.coroutines.flow.combine(current, downloads.state) { t, s ->
+        when {
+            t == null || !app.musicflow.playback.download.TrackDownloads.canDownload(t) -> null
+            s.done.containsKey(t.id.value) -> TrackDownloadUi.Done
+            else -> when (val p = s.pending[t.id.value]) {
+                null -> TrackDownloadUi.None
+                is app.musicflow.playback.download.DownloadProgress.Failed -> TrackDownloadUi.Failed
+                is app.musicflow.playback.download.DownloadProgress.Running -> TrackDownloadUi.Running(p.fraction)
+                app.musicflow.playback.download.DownloadProgress.Queued -> TrackDownloadUi.Running(null)
+            }
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    fun download(t: Track) { downloads.cancel(t.id); downloads.download(listOf(t)); _events.tryEmit(LibraryEvent.Downloading(1)) }
+    fun cancelDownload(t: Track) = downloads.cancel(t.id)
+    fun deleteDownload(t: Track) = viewModelScope.launch { downloads.delete(t.id) }
     fun playNext(t: Track) { playback.playNext(t); _events.tryEmit(LibraryEvent.Queued(t.title, next = true)) }
     fun addToQueue(t: Track) { playback.addToQueue(listOf(t)); _events.tryEmit(LibraryEvent.Queued(t.title, next = false)) }
     fun toggleFavorite(t: Track) = viewModelScope.launch { library.toggleFavorite(t) }
@@ -312,4 +347,41 @@ class TrackMenuViewModel @Inject constructor(
         val r = playlists.add(id, listOf(t))
         _events.emit(LibraryEvent.Added(r, name))
     }
+}
+
+sealed interface TrackDownloadUi {
+    data object None : TrackDownloadUi
+    data class Running(val fraction: Float?) : TrackDownloadUi
+    data object Done : TrackDownloadUi
+    data object Failed : TrackDownloadUi
+}
+
+/** "Download all" on albums, playlists and artist pages. */
+@HiltViewModel
+class ListDownloadsViewModel @Inject constructor(
+    private val downloads: app.musicflow.playback.download.TrackDownloads,
+) : ViewModel() {
+    val downloadedIds: StateFlow<Set<String>> = downloads.state.map { it.done.keys }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), downloads.state.value.done.keys)
+    private val _events = MutableSharedFlow<LibraryEvent>(extraBufferCapacity = 2)
+    val events: SharedFlow<LibraryEvent> = _events
+
+    fun downloadable(tracks: List<Track>) = tracks.filter { app.musicflow.playback.download.TrackDownloads.canDownload(it) }
+
+    fun downloadAll(tracks: List<Track>) {
+        val todo = downloadable(tracks).filter { it.id.value !in downloadedIds.value }
+        downloads.download(todo)
+        _events.tryEmit(LibraryEvent.Downloading(todo.size))
+    }
+}
+
+/** Wires [CollectionHeader]'s download button for [tracks]. */
+@androidx.compose.runtime.Composable
+fun rememberListDownload(tracks: List<Track>, vm: ListDownloadsViewModel = androidx.hilt.navigation.compose.hiltViewModel()): Pair<(() -> Unit)?, Boolean> {
+    LibraryEventsEffect(vm.events)
+    val ids by vm.downloadedIds.collectAsStateWithLifecycle()
+    val downloadable = androidx.compose.runtime.remember(tracks) { vm.downloadable(tracks) }
+    if (downloadable.isEmpty()) return null to false
+    val all = downloadable.all { it.id.value in ids }
+    return { vm.downloadAll(tracks) } to all
 }

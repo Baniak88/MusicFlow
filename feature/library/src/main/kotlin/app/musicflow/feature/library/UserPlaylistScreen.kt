@@ -59,7 +59,9 @@ fun UserPlaylistScreen(contentPadding: PaddingValues, vm: UserPlaylistViewModel 
 
     LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding() + 16.dp)) {
         item(key = "header") {
+            val (onDownload, allDownloaded) = rememberListDownload(entries.map { it.track })
             CollectionHeader(
+                onDownload = onDownload, allDownloaded = allDownloaded,
                 title = name,
                 subtitle = trackCount(entries.size),
                 artworkUrl = entries.firstOrNull()?.track?.artworkUrl,

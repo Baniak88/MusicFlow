@@ -15,6 +15,7 @@
     <string name="auto_albums">Saved albums</string>
     <string name="auto_artists">Favourite artists</string>
     <string name="auto_local">On this device</string>
+    <string name="auto_downloads">Downloaded</string>
     <string name="auto_more">Playlists from this category</string>
     <string name="auto_genres">Genres</string>
     <string name="auto_moods">Moods</string>

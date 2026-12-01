@@ -1,0 +1,314 @@
+package app.musicflow.playback.download
+
+import android.content.Context
+import android.net.Uri
+import androidx.annotation.OptIn
+import androidx.media3.common.C
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DataSpec
+import app.musicflow.core.common.ApplicationScope
+import app.musicflow.core.common.DiagnosticsLog
+import app.musicflow.core.common.defaultClassify
+import app.musicflow.core.model.AudioQuality
+import app.musicflow.core.model.MediaId
+import app.musicflow.core.model.ProviderError
+import app.musicflow.core.model.ProviderIds
+import app.musicflow.core.model.ResolvedStream
+import app.musicflow.core.model.Track
+import app.musicflow.data.providers.registry.ProviderRegistry
+import app.musicflow.data.repositories.SettingsRepository
+import app.musicflow.playback.stream.PlaybackDataSources
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.json.Json
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import java.io.File
+import java.security.MessageDigest
+import javax.inject.Inject
+import javax.inject.Singleton
+
+/** A track saved for offline playback, with what its source reported about the audio. */
+@Serializable
+data class DownloadedTrack(
+    val track: Track,
+    val file: String,
+    val bytes: Long,
+    val mimeType: String? = null,
+    val codec: String? = null,
+    val bitrateKbps: Int? = null,
+    val sampleRateHz: Int? = null,
+    val loudnessLufs: Float? = null,
+    val artworkFile: String? = null,
+    val addedAt: Long,
+)
+
+sealed interface DownloadProgress {
+    data object Queued : DownloadProgress
+    /** [fraction] is null while the size is unknown. */
+    data class Running(val fraction: Float?) : DownloadProgress
+    data class Failed(val error: ProviderError) : DownloadProgress
+}
+
+data class DownloadsState(
+    /** Finished downloads by MediaId value, newest first when listed via [TrackDownloads.tracks]. */
+    val done: Map<String, DownloadedTrack> = emptyMap(),
+    /** Queued, running and failed downloads by MediaId value. */
+    val pending: Map<String, DownloadProgress> = emptyMap(),
+) {
+    val usedBytes: Long get() = done.values.sumOf { it.bytes }
+}
+
+/**
+ * Offline downloads: the whole audio file of a track is saved in the app's private storage
+ * (`files/downloads`, removed with the app; no storage permission). Playback looks here first
+ * ([localStream]), so downloaded tracks play without a network from any list, the queue or
+ * Android Auto.
+ *
+ * Downloads run one at a time while the app process is alive. The audio is fetched through the
+ * same transport as playback (YouTube's chunked requests included), as the source serves it: no
+ * re-encoding, and the format shown is what the source reported.
+ *
+ * Not downloadable: live radio, SoundCloud (HLS segments only), on-device music (already local).
+ */
+@Singleton
+@OptIn(UnstableApi::class)
+class TrackDownloads internal constructor(
+    private val dir: File,
+    private val client: OkHttpClient,
+    private val resolve: suspend (MediaId, AudioQuality) -> ResolvedStream,
+    private val quality: suspend () -> AudioQuality,
+    private val diagnostics: DiagnosticsLog,
+    private val scope: CoroutineScope,
+    private val openSource: (ResolvedStream) -> androidx.media3.datasource.DataSource,
+    private val clock: () -> Long = System::currentTimeMillis,
+) {
+    @Inject constructor(
+        @ApplicationContext context: Context,
+        client: OkHttpClient,
+        registry: ProviderRegistry,
+        settings: SettingsRepository,
+        diagnostics: DiagnosticsLog,
+        @ApplicationScope scope: CoroutineScope,
+    ) : this(
+        dir = File(context.filesDir, "downloads"),
+        client = client,
+        resolve = { id, q -> registry.callFor(id, "download") { p -> p.streams?.resolve(id, q) ?: throw ProviderError.NotSupported() } },
+        quality = { settings.current().qualityWifi },
+        diagnostics = diagnostics,
+        scope = scope,
+        openSource = { PlaybackDataSources.factory(context, client, cache = null, streams = NoStreams).createDataSource() },
+    )
+
+    private val json = Json { ignoreUnknownKeys = true; encodeDefaults = false }
+    private val index = File(dir, "index.json")
+    private val lock = Mutex()
+    private val _state = MutableStateFlow(DownloadsState(done = load()))
+    val state: StateFlow<DownloadsState> = _state.asStateFlow()
+    private val order = ArrayDeque<Track>()
+    private var worker: Job? = null
+    @Volatile private var cancelled: String? = null
+    private val pendingTracks = java.util.concurrent.ConcurrentHashMap<String, Track>()
+
+    /** The track behind a queued, running or failed download. */
+    fun pendingTrack(id: String): Track? = pendingTracks[id]
+
+    /** Downloaded tracks, newest first, with their saved artwork when there is one. */
+    fun tracks(s: DownloadsState = state.value): List<Track> = s.done.values.sortedByDescending { it.addedAt }.map { d ->
+        d.artworkFile?.let { a -> File(dir, a).takeIf(File::exists)?.let { d.track.copy(artworkUrl = Uri.fromFile(it).toString()) } } ?: d.track
+    }
+
+    fun isDownloaded(id: MediaId) = state.value.done.containsKey(id.value)
+
+    /** The saved file as a playable stream, or null when the track is not downloaded. */
+    fun localStream(id: MediaId): ResolvedStream? {
+        val d = state.value.done[id.value] ?: return null
+        val f = File(dir, d.file)
+        if (!f.exists()) return null
+        return ResolvedStream(
+            mediaId = id, url = Uri.fromFile(f).toString(), mimeType = d.mimeType, codec = d.codec,
+            bitrateKbps = d.bitrateKbps, sampleRateHz = d.sampleRateHz, expiresAtMillis = null,
+            contentLength = d.bytes, isLossless = false, cacheKey = "download:${id.value}", loudnessLufs = d.loudnessLufs,
+        )
+    }
+
+    /** Adds tracks to the download queue (already downloaded or queued ones are skipped). */
+    fun download(tracks: List<Track>) {
+        val s = state.value
+        val todo = tracks.distinctBy { it.id }.filter { canDownload(it) && it.id.value !in s.done && s.pending[it.id.value] !is DownloadProgress.Queued && s.pending[it.id.value] !is DownloadProgress.Running }
+        if (todo.isEmpty()) return
+        todo.forEach { pendingTracks[it.id.value] = it }
+        synchronized(order) { order.addAll(todo) }
+        _state.update { st -> st.copy(pending = st.pending + todo.associate { it.id.value to DownloadProgress.Queued }) }
+        startWorker()
+    }
+
+    /** Stops a queued or running download, or forgets a failed one. */
+    fun cancel(id: MediaId) {
+        synchronized(order) { order.removeAll { it.id == id } }
+        if (state.value.pending[id.value] is DownloadProgress.Running) cancelled = id.value
+        _state.update { it.copy(pending = it.pending - id.value) }
+    }
+
+    suspend fun delete(id: MediaId) = lock.withLock {
+        cancel(id)
+        val d = _state.value.done[id.value] ?: return@withLock
+        withContext(Dispatchers.IO) {
+            File(dir, d.file).delete()
+            d.artworkFile?.let { File(dir, it).delete() }
+        }
+        save(_state.value.done - id.value)
+        _state.update { it.copy(done = it.done - id.value) }
+    }
+
+    suspend fun deleteAll() = lock.withLock {
+        synchronized(order) { order.clear() }
+        _state.value.pending.keys.forEach { cancelled = it }
+        withContext(Dispatchers.IO) { dir.listFiles()?.filter { it.name != index.name }?.forEach { it.delete() } }
+        save(emptyMap())
+        _state.value = DownloadsState()
+    }
+
+    private fun startWorker() {
+        if (worker?.isActive == true) return
+        worker = scope.launch(Dispatchers.IO) {
+            while (true) {
+                val next = synchronized(order) { order.removeFirstOrNull() } ?: break
+                if (state.value.pending[next.id.value] == null) continue // cancelled while queued
+                runCatching { downloadOne(next) }.onFailure { e ->
+                    if (e is CancellationException && cancelled != next.id.value) throw e
+                    if (cancelled == next.id.value) {
+                        cancelled = null
+                        diagnostics.i("download", "Cancelled ${next.id}")
+                    } else {
+                        val error = e as? ProviderError ?: defaultClassify(e)
+                        diagnostics.w("download", "Failed ${next.id}: ${error.message}")
+                        _state.update { it.copy(pending = it.pending + (next.id.value to DownloadProgress.Failed(error))) }
+                    }
+                }
+            }
+        }
+    }
+
+    private suspend fun downloadOne(track: Track) {
+        val id = track.id
+        _state.update { it.copy(pending = it.pending + (id.value to DownloadProgress.Running(null))) }
+        val stream = resolve(id, quality())
+        if (stream.isLive || stream.isHls) throw ProviderError.NotSupported("This track is streamed in segments and cannot be saved")
+        dir.mkdirs()
+        val name = fileName(id)
+        val ext = extension(stream)
+        val part = File(dir, "$name.part")
+        val file = File(dir, "$name.$ext")
+        val source = openSource(stream)
+        var written = 0L
+        try {
+            val spec = PlaybackDataSources.resolvedSpec(DataSpec(Uri.parse(stream.url)), stream)
+            val length = source.open(spec).takeIf { it != C.LENGTH_UNSET.toLong() } ?: stream.contentLength
+            part.outputStream().buffered(256 * 1024).use { out ->
+                val buf = ByteArray(64 * 1024)
+                var lastReport = 0L
+                while (true) {
+                    if (cancelled == id.value) throw CancellationException("cancelled")
+                    kotlin.coroutines.coroutineContext.ensureActive()
+                    val n = source.read(buf, 0, buf.size)
+                    if (n == C.RESULT_END_OF_INPUT) break
+                    out.write(buf, 0, n)
+                    written += n
+                    if (written - lastReport > 256 * 1024) {
+                        lastReport = written
+                        val fraction = length?.takeIf { it > 0 }?.let { (written.toFloat() / it).coerceIn(0f, 1f) }
+                        _state.update { it.copy(pending = it.pending + (id.value to DownloadProgress.Running(fraction))) }
+                    }
+                }
+            }
+            if (written == 0L) throw ProviderError.Unavailable("The source sent no audio")
+            if (length != null && length > 0 && written < length) throw ProviderError.Network("Download interrupted ($written of $length bytes)")
+        } catch (t: Throwable) {
+            part.delete()
+            throw t
+        } finally {
+            runCatching { source.close() }
+        }
+        if (!part.renameTo(file)) { part.delete(); throw ProviderError.Unknown("Could not save the file") }
+        val artwork = runCatching { saveArtwork(track, name) }.getOrNull()
+        val record = DownloadedTrack(
+            track = track, file = file.name, bytes = written, mimeType = stream.mimeType, codec = stream.codec,
+            bitrateKbps = stream.bitrateKbps, sampleRateHz = stream.sampleRateHz, loudnessLufs = stream.loudnessLufs,
+            artworkFile = artwork, addedAt = clock(),
+        )
+        lock.withLock {
+            if (state.value.pending[id.value] == null) { file.delete(); artwork?.let { File(dir, it).delete() }; return } // cancelled meanwhile
+            save(_state.value.done + (id.value to record)) // on disk before it is announced
+            _state.update { it.copy(done = it.done + (id.value to record), pending = it.pending - id.value) }
+        }
+        diagnostics.i("download", "Saved ${track.title} (${id}) · ${stream.describe()} · ${written / 1024} KB")
+    }
+
+    /** Artwork for offline lists and the notification (HTTPS only, at most 2 MB). */
+    private fun saveArtwork(track: Track, name: String): String? {
+        val url = track.artworkUrl?.takeIf { it.startsWith("https://") } ?: return null
+        client.newCall(Request.Builder().url(url).build()).execute().use { r ->
+            if (!r.isSuccessful) return null
+            val bytes = r.body?.bytes()?.takeIf { it.isNotEmpty() && it.size <= 2 * 1024 * 1024 } ?: return null
+            val f = File(dir, "$name.art")
+            f.writeBytes(bytes)
+            return f.name
+        }
+    }
+
+    private fun load(): Map<String, DownloadedTrack> = runCatching {
+        if (!index.exists()) return emptyMap()
+        json.decodeFromString(ListSerializer(DownloadedTrack.serializer()), index.readText())
+            .filter { File(dir, it.file).exists() }
+            .associateBy { it.track.id.value }
+    }.onFailure { diagnostics.w("download", "Download list unreadable: ${it.message}") }.getOrDefault(emptyMap())
+
+    private suspend fun save(done: Map<String, DownloadedTrack>) = withContext(Dispatchers.IO) {
+        dir.mkdirs()
+        val tmp = File(dir, "index.json.tmp")
+        tmp.writeText(json.encodeToString(ListSerializer(DownloadedTrack.serializer()), done.values.toList()))
+        if (!tmp.renameTo(index)) throw ProviderError.Unknown("Could not save the download list")
+    }
+
+    companion object {
+        /** Sources whose audio is a single file that can be saved. */
+        private val DOWNLOADABLE = setOf(ProviderIds.YOUTUBE_MUSIC, ProviderIds.MUSICBRAINZ, ProviderIds.AUDIUS)
+
+        fun canDownload(track: Track) = track.id.providerId in DOWNLOADABLE ||
+            (track.id.providerId == ProviderIds.DIRECT_URL && !track.id.key.substringBefore('?').endsWith(".m3u8", ignoreCase = true))
+
+        internal fun fileName(id: MediaId): String =
+            MessageDigest.getInstance("SHA-256").digest(id.value.toByteArray()).take(16).joinToString("") { "%02x".format(it) }
+
+        internal fun extension(s: ResolvedStream): String = when {
+            s.mimeType?.contains("webm") == true -> "webm"
+            s.mimeType?.contains("mp4") == true || s.mimeType?.contains("m4a") == true -> "m4a"
+            s.mimeType?.contains("mpeg") == true -> "mp3"
+            s.mimeType?.contains("ogg") == true -> "ogg"
+            s.mimeType?.contains("flac") == true -> "flac"
+            else -> "audio"
+        }
+
+        /** Downloads never go through the resolver: the stream is resolved before. */
+        private val NoStreams = app.musicflow.playback.stream.StreamRepository(
+            resolveRemote = { _, _ -> throw ProviderError.NotSupported() },
+            quality = { AudioQuality.HIGH },
+            diagnostics = DiagnosticsLog(),
+        )
+    }
+}

@@ -19,6 +19,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.foundation.clickable
+import androidx.compose.material.icons.rounded.DownloadDone
 import androidx.compose.material.icons.rounded.Equalizer
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material3.Icon
@@ -82,7 +83,12 @@ fun TrackRow(
                 maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
             val sub = listOfNotNull(track.artistLine.ifEmpty { null }, track.album?.title).joinToString(" • ")
-            if (sub.isNotEmpty()) {
+            val downloaded = track.id.value in app.musicflow.core.designsystem.navigation.LocalDownloadedIds.current
+            if (sub.isNotEmpty() || downloaded) Row(verticalAlignment = Alignment.CenterVertically) {
+                if (downloaded) Icon(
+                    Icons.Rounded.DownloadDone, stringResource(R.string.ds_downloaded),
+                    Modifier.padding(end = 4.dp).size(14.dp), tint = MaterialTheme.colorScheme.primary,
+                )
                 Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }

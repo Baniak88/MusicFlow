@@ -14,6 +14,7 @@
     <string name="auto_albums">Zapisane albumy</string>
     <string name="auto_artists">Ulubieni wykonawcy</string>
     <string name="auto_local">Na tym urządzeniu</string>
+    <string name="auto_downloads">Pobrane</string>
     <string name="auto_more">Playlisty z tej kategorii</string>
     <string name="auto_genres">Gatunki</string>
     <string name="auto_moods">Nastroje</string>

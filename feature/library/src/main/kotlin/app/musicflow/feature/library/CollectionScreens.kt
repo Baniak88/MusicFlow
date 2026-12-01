@@ -77,7 +77,9 @@ fun CollectionScreen(contentPadding: PaddingValues, vm: CollectionViewModel = hi
             is LoadState.Loaded -> {
                 val page = s.value
                 item {
+                    val (onDownload, allDownloaded) = rememberListDownload(page.tracks)
                     CollectionHeader(
+                        onDownload = onDownload, allDownloaded = allDownloaded,
                         title = page.title, subtitle = listOfNotNull(page.subtitle, trackCount(page.tracks.size).takeIf { page.nextPageToken == null }).joinToString(" • "),
                         artworkUrl = page.artworkUrl, onBack = nav::back,
                         onPlay = { vm.play() }, onShuffle = { vm.play(shuffle = true) },
@@ -114,7 +116,9 @@ fun ArtistScreen(contentPadding: PaddingValues, vm: ArtistViewModel = hiltViewMo
             is LoadState.Loaded -> {
                 val p = s.value
                 item {
+                    val (onDownload, allDownloaded) = rememberListDownload(p.topTracks)
                     CollectionHeader(
+                        onDownload = onDownload, allDownloaded = allDownloaded,
                         title = p.artist.name,
                         subtitle = p.artist.subscriberCount?.let { stringResource(R.string.lib_subscribers, compactNumber(it)) },
                         artworkUrl = p.artist.artworkUrl, circleArt = true, onBack = nav::back,

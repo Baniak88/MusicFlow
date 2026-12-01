@@ -96,4 +96,25 @@
     <string name="lib_settings">Ustawienia</string>
     <string name="lib_queued_next">Zagra jako następny: %1$s</string>
     <string name="lib_queued">Dodano do kolejki: %1$s</string>
+    <string name="lib_download">Pobierz</string>
+    <string name="lib_download_retry">Nie udało się pobrać – spróbuj ponownie</string>
+    <string name="lib_downloading_percent">Pobieranie… %1$d%% – dotknij, aby anulować</string>
+    <string name="lib_download_waiting">Czeka na pobranie – dotknij, aby anulować</string>
+    <string name="lib_download_delete">Usuń z pobranych</string>
+    <string name="lib_download_all">Pobierz wszystkie</string>
+    <string name="lib_all_downloaded">Wszystko pobrane</string>
+    <string name="lib_download_nothing">Nie ma tu nic do pobrania (radia i SoundCloud nie da się zapisać)</string>
+    <plurals name="lib_downloading">
+        <item quantity="one">Pobieranie %d utworu</item>
+        <item quantity="few">Pobieranie %d utworów</item>
+        <item quantity="many">Pobieranie %d utworów</item>
+        <item quantity="other">Pobieranie %d utworu</item>
+    </plurals>
+    <string name="lib_downloads">Pobrane</string>
+    <string name="lib_downloads_used">zajmuje %1$s</string>
+    <string name="lib_downloads_empty">Nic jeszcze nie pobrano. Dotknij ⋯ przy utworze albo przycisku pobierania na albumie lub playliście, aby słuchać offline.</string>
+    <string name="lib_downloads_delete_all">Usuń wszystkie pobrane</string>
+    <string name="lib_downloads_delete_all_body">Zapisane pliki zostaną usunięte. Utwory zostają w bibliotece i na playlistach.</string>
+    <string name="lib_download_failed">Nie udało się pobrać: %1$s</string>
+    <string name="lib_retry">Ponów</string>
 </resources>

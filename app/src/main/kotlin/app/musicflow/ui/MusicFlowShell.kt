@@ -264,6 +264,7 @@ fun MusicFlowShell(events: Flow<ShellEvent>) {
     val navigator = remember(nav) { ShellNavigator(nav, tabsNav) { playerOpen = it } }
     val playerVm: PlayerViewModel = hiltViewModel()
     val playback by playerVm.state.collectAsStateWithLifecycle()
+    val downloadedIds by playerVm.downloadedIds.collectAsStateWithLifecycle()
     val backStack by nav.currentBackStackEntryAsState()
     LaunchedEffect(backStack?.destination?.route) { tabsNav.onDestinationChanged(backStack?.destination?.route) }
     val context = LocalContext.current
@@ -282,6 +283,7 @@ fun MusicFlowShell(events: Flow<ShellEvent>) {
     CompositionLocalProvider(
         LocalNavigator provides navigator, LocalSnackbarHost provides snackbar,
         app.musicflow.core.designsystem.navigation.LocalScrollToTop provides tabsNav.scrollToTop,
+        app.musicflow.core.designsystem.navigation.LocalDownloadedIds provides downloadedIds,
     ) {
         TrackMenuHost {
             Box(Modifier.fillMaxSize()) {

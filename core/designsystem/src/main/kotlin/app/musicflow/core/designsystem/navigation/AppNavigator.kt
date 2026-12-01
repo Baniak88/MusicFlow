@@ -23,7 +23,7 @@ interface AppNavigator {
     fun back()
 }
 
-enum class LibrarySection { FAVORITES, RECENT, MOST_PLAYED, HISTORY, LOCAL }
+enum class LibrarySection { FAVORITES, RECENT, MOST_PLAYED, HISTORY, LOCAL, DOWNLOADS }
 
 /** Opens the contextual track menu (play next, add to playlist, go to artist…). */
 fun interface TrackMenu {
@@ -48,6 +48,9 @@ fun ScrollToTopOnReselect(state: androidx.compose.foundation.lazy.grid.LazyGridS
     val events = LocalScrollToTop.current
     androidx.compose.runtime.LaunchedEffect(events, state) { events.collect { state.animateScrollToItem(0) } }
 }
+
+/** MediaId values of tracks saved for offline playback (rows show a small "downloaded" mark). */
+val LocalDownloadedIds = androidx.compose.runtime.compositionLocalOf { emptySet<String>() }
 
 /** App-wide snackbar host, so any screen can show transient feedback. */
 val LocalSnackbarHost = staticCompositionLocalOf { androidx.compose.material3.SnackbarHostState() }

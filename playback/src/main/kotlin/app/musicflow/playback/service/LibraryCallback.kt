@@ -53,6 +53,7 @@ internal class LibraryCallback(
     private val catalog: CatalogRepository,
     private val explore: ExploreRepository,
     private val local: LocalMusicProvider,
+    private val downloads: app.musicflow.playback.download.TrackDownloads,
     private val toggleFavorite: suspend () -> Boolean,
     private val resumption: suspend () -> MediaSession.MediaItemsWithStartPosition?,
 ) : MediaLibrarySession.Callback {
@@ -121,6 +122,7 @@ internal class LibraryCallback(
             parentId == MOST_PLAYED -> library.mostPlayed(50).first()
             parentId == TRENDING -> catalog.trending()
             parentId == LOCAL -> if (local.hasPermission()) local.scan() else emptyList()
+            parentId == DOWNLOADS -> downloads.tracks()
             parentId.startsWith(PLAYLIST_PREFIX) -> parentId.removePrefix(PLAYLIST_PREFIX).toLongOrNull()
                 ?.let { id -> playlists.entries(id).first().map { it.track } }.orEmpty()
             parentId.startsWith(COLLECTION_PREFIX) -> catalog.collection(MediaId(parentId.removePrefix(COLLECTION_PREFIX))).tracks
@@ -155,6 +157,7 @@ internal class LibraryCallback(
                 )
                 parentId == LIBRARY -> listOf(
                     folder(FAVORITES, s(R.string.auto_favorites)),
+                    folder(DOWNLOADS, s(R.string.auto_downloads)),
                     folder(PLAYLISTS, s(R.string.auto_playlists)),
                     folder(ALBUMS, s(R.string.auto_albums)),
                     folder(ARTISTS, s(R.string.auto_artists)),
@@ -268,12 +271,13 @@ internal class LibraryCallback(
         const val ALBUMS = "albums"
         const val ARTISTS = "artists"
         const val LOCAL = "local_music"
+        const val DOWNLOADS = "downloads"
         const val COLLECTION_PREFIX = "collection|"
         const val ARTIST_PREFIX = "artist|"
         const val CATEGORY_PREFIX = "category|"
         const val GROUP_PREFIX = "group|"
         /** History lists change while driving: always reloaded. */
-        private val LIVE_LISTS = setOf(CONTINUE, RECENT, FAVORITES, MOST_PLAYED)
+        private val LIVE_LISTS = setOf(CONTINUE, RECENT, FAVORITES, MOST_PLAYED, DOWNLOADS)
         private const val CACHE_MS = 10 * 60 * 1000L
 
         // Android Auto content-style extras (androidx.media.utils.MediaConstants values).

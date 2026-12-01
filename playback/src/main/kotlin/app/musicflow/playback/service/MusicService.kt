@@ -94,6 +94,7 @@ class MusicService : MediaLibraryService() {
     @Inject lateinit var cacheHolder: AudioCacheHolder
     @Inject lateinit var localProvider: LocalMusicProvider
     @Inject @ApplicationScope lateinit var appScope: CoroutineScope
+    @Inject lateinit var downloads: app.musicflow.playback.download.TrackDownloads
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private lateinit var player: ExoPlayer
@@ -127,12 +128,22 @@ class MusicService : MediaLibraryService() {
         settings = kotlinx.coroutines.runBlocking { settingsRepo.current() }
 
         streams = StreamRepository(
-            resolveRemote = { id, q -> registry.callFor(id, "resolve") { p -> p.streams?.resolve(id, q) ?: throw ProviderError.NotSupported() } },
+            // A downloaded track plays from its saved file (works offline); others from the source.
+            resolveRemote = { id, q -> downloads.localStream(id) ?: registry.callFor(id, "resolve") { p -> p.streams?.resolve(id, q) ?: throw ProviderError.NotSupported() } },
             quality = ::currentQuality,
             diagnostics = diagnostics,
             alternative = { t -> localAlternative(t) ?: onlineAlternative(t) },
         )
         runtime.prefetcher = { t -> streams.resolve(t.id, t) }
+        // A download added or deleted changes where a track plays from: forget its cached stream.
+        scope.launch {
+            var known = downloads.state.value.done.keys
+            downloads.state.collect { s ->
+                val changed = (known - s.done.keys) + (s.done.keys - known)
+                known = s.done.keys
+                changed.forEach { MediaId.parseOrNull(it)?.let { id -> streams.invalidate(id) } }
+            }
+        }
 
         player = buildPlayer(settings)
         player.setShuffleOrder(app.musicflow.playback.queue.ForwardShuffleOrder.startingWith(-1, 0, ::currentIndex))
@@ -146,7 +157,7 @@ class MusicService : MediaLibraryService() {
         val sessionActivity = packageManager.getLaunchIntentForPackage(packageName)?.let {
             PendingIntent.getActivity(this, 0, it.addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         }
-        val callback = LibraryCallback(this, scope, library, playlists, search, catalog, explore, localProvider, ::onFavoriteCommand, ::restoreForResumption)
+        val callback = LibraryCallback(this, scope, library, playlists, search, catalog, explore, localProvider, downloads, ::onFavoriteCommand, ::restoreForResumption)
         session = MediaLibrarySession.Builder(this, player, callback)
             .apply { sessionActivity?.let(::setSessionActivity) }
             .build()
@@ -502,6 +513,9 @@ class MusicService : MediaLibraryService() {
         runtime.reportError(classified, classified.message)
         diagnostics.e("playback", "Player error ${error.errorCodeName}: ${classified::class.simpleName}", error)
 
+        if (classified.isTransient && !connectivity.current().isConnected && skipToDownloaded()) {
+            return // offline: play on from the next downloaded track instead of waiting
+        }
         if (classified.isTransient) {
             // Network drop or expired URL: retry the same item when (or while) online.
             networkRetryJob?.cancel()
@@ -525,6 +539,27 @@ class MusicService : MediaLibraryService() {
             player.prepare()
             player.play()
         }
+    }
+
+    /** Offline: moves to the next downloaded track in play order (shuffle respected). */
+    private fun skipToDownloaded(): Boolean {
+        val timeline = player.currentTimeline
+        if (timeline.isEmpty) return false
+        var i = player.currentMediaItemIndex
+        repeat(timeline.windowCount) {
+            i = timeline.getNextWindowIndex(i, Player.REPEAT_MODE_OFF, player.shuffleModeEnabled)
+            if (i == C.INDEX_UNSET) return false
+            val id = MediaId.parseOrNull(player.getMediaItemAt(i).mediaId) ?: return@repeat
+            if (downloads.isDownloaded(id)) {
+                diagnostics.i("playback", "Offline: skipping to downloaded track $id")
+                runtime.update { it.copy(autoSkipped = it.autoSkipped + 1) }
+                player.seekToDefaultPosition(i)
+                player.prepare()
+                player.play()
+                return true
+            }
+        }
+        return false
     }
 
     private fun observeConnectivity() {

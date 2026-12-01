@@ -17,6 +17,8 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.DownloadDone
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material3.AlertDialog
@@ -69,6 +71,10 @@ fun CollectionHeader(
     onPlay: (() -> Unit)?,
     onShuffle: (() -> Unit)?,
     circleArt: Boolean = false,
+    /** Saves the listed tracks for offline playback; null hides the button. */
+    onDownload: (() -> Unit)? = null,
+    /** All downloadable tracks of the list are already saved. */
+    allDownloaded: Boolean = false,
     actions: @Composable () -> Unit = {},
     extra: @Composable () -> Unit = {},
 ) {
@@ -84,6 +90,14 @@ fun CollectionHeader(
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 onPlay?.let { Button(onClick = it) { Icon(Icons.Rounded.PlayArrow, null); Spacer(Modifier.width(6.dp)); Text(stringResource(R.string.lib_play)) } }
                 onShuffle?.let { FilledTonalButton(onClick = it) { Icon(Icons.Rounded.Shuffle, null); Spacer(Modifier.width(6.dp)); Text(stringResource(R.string.lib_shuffle)) } }
+                onDownload?.let {
+                    androidx.compose.material3.FilledTonalIconButton(onClick = it, enabled = !allDownloaded) {
+                        Icon(
+                            if (allDownloaded) Icons.Rounded.DownloadDone else Icons.Rounded.Download,
+                            stringResource(if (allDownloaded) R.string.lib_all_downloaded else R.string.lib_download_all),
+                        )
+                    }
+                }
             }
             Spacer(Modifier.height(12.dp))
         }
@@ -130,6 +144,8 @@ fun LibraryEventsEffect(events: Flow<LibraryEvent>, onOpenPlaylist: (Long) -> Un
                 LibraryEvent.Exported -> resources.getString(R.string.lib_exported)
                 is LibraryEvent.Queued -> resources.getString(if (e.next) R.string.lib_queued_next else R.string.lib_queued, e.title)
                 is LibraryEvent.OpenPlaylist -> { onOpenPlaylist(e.id); null }
+                is LibraryEvent.Downloading -> if (e.count == 0) resources.getString(R.string.lib_download_nothing)
+                    else resources.getQuantityString(R.plurals.lib_downloading, e.count, e.count)
             }
             msg?.let { host.showSnackbar(it) }
         }

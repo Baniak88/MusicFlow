@@ -40,7 +40,7 @@ class AutoBrowseTest {
             assertTrue(tabs.all { it.mediaMetadata.isBrowsable == true })
 
             assertEquals(listOf("continue", "recent", "most_played", "trending"), children("home").map { it.mediaId })
-            assertEquals(listOf("favorites", "playlists", "albums", "artists", "local_music"), children("library").map { it.mediaId })
+            assertEquals(listOf("favorites", "downloads", "playlists", "albums", "artists", "local_music"), children("library").map { it.mediaId })
             val radio = children("radio_tab").map { it.mediaId }
             assertTrue(radio.toString(), radio.take(4) == listOf("category|RADIO_OPEN_FM", "category|RADIO_RMF_ON", "category|RADIO_ESKA", "category|RADIO_SUNSHINE_LIVE"))
             val explore = children("explore").map { it.mediaId }

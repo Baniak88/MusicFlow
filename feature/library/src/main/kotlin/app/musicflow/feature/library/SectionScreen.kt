@@ -3,19 +3,26 @@ package app.musicflow.feature.library
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteSweep
+import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.DownloadDone
+import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -29,6 +36,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.musicflow.core.designsystem.component.MessageState
 import app.musicflow.core.designsystem.component.SkeletonTrackRows
 import app.musicflow.core.designsystem.component.TrackRow
+import app.musicflow.core.designsystem.component.errorMessage
 import app.musicflow.core.designsystem.navigation.LibrarySection
 import app.musicflow.core.designsystem.navigation.LocalNavigator
 import app.musicflow.core.designsystem.navigation.LocalTrackMenu
@@ -43,6 +51,7 @@ fun sectionTitle(s: LibrarySection) = stringResource(
         LibrarySection.MOST_PLAYED -> R.string.lib_most_played
         LibrarySection.HISTORY -> R.string.lib_history
         LibrarySection.LOCAL -> R.string.lib_local
+        LibrarySection.DOWNLOADS -> R.string.lib_downloads
     },
 )
 
@@ -59,6 +68,9 @@ fun LibrarySectionScreen(contentPadding: PaddingValues, vm: LibrarySectionViewMo
         item {
             BackBar(nav::back, sectionTitle(vm.section)) {
                 if (vm.section == LibrarySection.HISTORY) IconButton(onClick = { confirmClear = true }) { Icon(Icons.Rounded.DeleteSweep, stringResource(R.string.lib_clear_history)) }
+                if (vm.section == LibrarySection.DOWNLOADS && (content as? SectionContent.Downloads)?.tracks?.isNotEmpty() == true) {
+                    IconButton(onClick = { confirmClear = true }) { Icon(Icons.Rounded.DeleteSweep, stringResource(R.string.lib_downloads_delete_all)) }
+                }
             }
         }
         when (val c = content) {
@@ -78,11 +90,53 @@ fun LibrarySectionScreen(contentPadding: PaddingValues, vm: LibrarySectionViewMo
                             androidx.compose.material3.Button(onClick = { vm.play(c.tracks, 0, source = title) }) { Text(stringResource(R.string.lib_play)) }
                             androidx.compose.foundation.layout.Spacer(Modifier.padding(4.dp))
                             androidx.compose.material3.FilledTonalButton(onClick = { vm.play(c.tracks, 0, shuffle = true, source = title) }) { Text(stringResource(R.string.lib_shuffle)) }
+                            if (vm.section == LibrarySection.FAVORITES) {
+                                val (onDownload, all) = rememberListDownload(c.tracks)
+                                onDownload?.let {
+                                    androidx.compose.foundation.layout.Spacer(Modifier.padding(4.dp))
+                                    androidx.compose.material3.FilledTonalIconButton(onClick = it, enabled = !all) {
+                                        Icon(if (all) Icons.Rounded.DownloadDone else Icons.Rounded.Download, stringResource(if (all) R.string.lib_all_downloaded else R.string.lib_download_all))
+                                    }
+                                }
+                            }
                         }
                     }
                     itemsIndexed(c.tracks, key = { _, t -> t.id.value }) { i, t ->
                         TrackRow(t, onClick = { vm.play(c.tracks, i, source = title) }, onMore = { menu.open(t) }, leadingIndex = if (vm.section == LibrarySection.MOST_PLAYED) i + 1 else null)
                     }
+                }
+            }
+            is SectionContent.Downloads -> {
+                if (c.tracks.isEmpty() && c.pending.isEmpty()) item { MessageState(stringResource(R.string.lib_downloads_empty), icon = Icons.Rounded.Download) }
+                if (c.tracks.isNotEmpty()) item {
+                    Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
+                        Text(
+                            trackCount(c.tracks.size) + " · " + stringResource(R.string.lib_downloads_used, android.text.format.Formatter.formatShortFileSize(androidx.compose.ui.platform.LocalContext.current, c.usedBytes)),
+                            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        androidx.compose.foundation.layout.Row(Modifier.padding(top = 8.dp)) {
+                            androidx.compose.material3.Button(onClick = { vm.play(c.tracks, 0, source = title) }) { Text(stringResource(R.string.lib_play)) }
+                            androidx.compose.foundation.layout.Spacer(Modifier.padding(4.dp))
+                            androidx.compose.material3.FilledTonalButton(onClick = { vm.play(c.tracks, 0, shuffle = true, source = title) }) { Text(stringResource(R.string.lib_shuffle)) }
+                        }
+                    }
+                }
+                items(c.pending, key = { "p" + it.first.id.value }) { (t, p) ->
+                    TrackRow(t, onClick = {}, trailing = {
+                        when (p) {
+                            is app.musicflow.playback.download.DownloadProgress.Failed -> TextButton(onClick = { vm.retryDownload(t) }) { Text(stringResource(R.string.lib_retry)) }
+                            is app.musicflow.playback.download.DownloadProgress.Running -> p.fraction?.let { androidx.compose.material3.CircularProgressIndicator(progress = { it }, Modifier.size(24.dp), strokeWidth = 3.dp) }
+                                ?: androidx.compose.material3.CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 3.dp)
+                            app.musicflow.playback.download.DownloadProgress.Queued -> Icon(Icons.Rounded.Schedule, stringResource(R.string.lib_download_waiting), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        IconButton(onClick = { vm.cancelDownload(t) }) { Icon(Icons.Rounded.Close, stringResource(R.string.lib_cancel)) }
+                    })
+                    (p as? app.musicflow.playback.download.DownloadProgress.Failed)?.let { f ->
+                        Text(stringResource(R.string.lib_download_failed, errorMessage(f.error)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(start = 78.dp, end = 16.dp, bottom = 6.dp))
+                    }
+                }
+                itemsIndexed(c.tracks, key = { _, t -> t.id.value }) { i, t ->
+                    TrackRow(t, onClick = { vm.play(c.tracks, i, source = title) }, onMore = { menu.open(t) })
                 }
             }
             is SectionContent.History -> {
@@ -97,7 +151,8 @@ fun LibrarySectionScreen(contentPadding: PaddingValues, vm: LibrarySectionViewMo
             }
         }
     }
-    if (confirmClear) ConfirmDialog(stringResource(R.string.lib_clear_history), stringResource(R.string.lib_clear_history_body), stringResource(R.string.lib_clear), { confirmClear = false }, vm::clearHistory)
+    if (confirmClear && vm.section == LibrarySection.DOWNLOADS) ConfirmDialog(stringResource(R.string.lib_downloads_delete_all), stringResource(R.string.lib_downloads_delete_all_body), stringResource(R.string.lib_delete), { confirmClear = false }, { vm.deleteAllDownloads() })
+    else if (confirmClear) ConfirmDialog(stringResource(R.string.lib_clear_history), stringResource(R.string.lib_clear_history_body), stringResource(R.string.lib_clear), { confirmClear = false }, vm::clearHistory)
 }
 
 @Suppress("unused")

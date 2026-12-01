@@ -26,6 +26,10 @@ import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Album
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.Person
@@ -77,6 +81,7 @@ fun TrackMenuHost(content: @Composable () -> Unit) {
         track?.let { t ->
             vm.bind(t)
             val fav by vm.isFavorite.collectAsStateWithLifecycle()
+            val dl by vm.download.collectAsStateWithLifecycle()
             val nav = LocalNavigator.current
             ModalBottomSheet(onDismissRequest = { track = null }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
                 Column(Modifier.navigationBarsPadding().padding(bottom = 12.dp)) {
@@ -94,6 +99,16 @@ fun TrackMenuHost(content: @Composable () -> Unit) {
                     Action(Icons.Rounded.Radio, stringResource(R.string.lib_start_radio)) { vm.startRadio(t); track = null }
                     Action(if (fav) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, stringResource(if (fav) R.string.lib_remove_favorite else R.string.lib_add_favorite)) { vm.toggleFavorite(t) }
                     Action(Icons.AutoMirrored.Rounded.PlaylistAdd, stringResource(R.string.lib_add_to_playlist)) { addTo = t; track = null }
+                    when (val d = dl) {
+                        null -> Unit
+                        TrackDownloadUi.None -> Action(Icons.Rounded.Download, stringResource(R.string.lib_download)) { vm.download(t); track = null }
+                        TrackDownloadUi.Failed -> Action(Icons.Rounded.ErrorOutline, stringResource(R.string.lib_download_retry)) { vm.download(t); track = null }
+                        is TrackDownloadUi.Running -> Action(
+                            Icons.Rounded.Close,
+                            d.fraction?.let { stringResource(R.string.lib_downloading_percent, (it * 100).toInt()) } ?: stringResource(R.string.lib_download_waiting),
+                        ) { vm.cancelDownload(t) }
+                        TrackDownloadUi.Done -> Action(Icons.Rounded.DeleteOutline, stringResource(R.string.lib_download_delete)) { vm.deleteDownload(t); track = null }
+                    }
                     t.artists.firstOrNull { it.id != null }?.let { a ->
                         Action(Icons.Rounded.Person, stringResource(R.string.lib_go_to_artist, a.name)) { track = null; MediaId.parseOrNull(a.id)?.let(nav::openArtist) }
                     }

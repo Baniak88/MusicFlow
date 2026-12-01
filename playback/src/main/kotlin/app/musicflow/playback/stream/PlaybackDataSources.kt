@@ -88,6 +88,11 @@ object PlaybackDataSources {
         } catch (e: kotlinx.coroutines.TimeoutCancellationException) {
             throw StreamResolutionException(ProviderError.Network("Timed out resolving stream", e))
         }
+        return resolvedSpec(spec, stream)
+    }
+
+    /** [spec] pointed at [stream]: its URL, cache key, headers and transport (chunked YouTube, live). */
+    internal fun resolvedSpec(spec: DataSpec, stream: app.musicflow.core.model.ResolvedStream): DataSpec {
         val headers = stream.requestHeaders.toMutableMap()
         if (stream.requiresChunkedPost) headers[TRANSPORT_HEADER] = TRANSPORT_CHUNKED
         if (stream.isLive) headers[TRANSPORT_HEADER] = TRANSPORT_LIVE

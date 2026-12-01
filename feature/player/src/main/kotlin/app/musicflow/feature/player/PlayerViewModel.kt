@@ -51,7 +51,11 @@ class PlayerViewModel @Inject constructor(
     private val settings: SettingsRepository,
     private val connectivity: app.musicflow.core.network.ConnectivityMonitor,
     audioOutput: app.musicflow.playback.AudioOutputMonitor,
+    downloads: app.musicflow.playback.download.TrackDownloads,
 ) : ViewModel() {
+    /** Tracks saved for offline playback (rows across the app mark them). */
+    val downloadedIds: StateFlow<Set<String>> = downloads.state.map { it.done.keys }
+        .stateIn(viewModelScope, kotlinx.coroutines.flow.SharingStarted.Eagerly, downloads.state.value.done.keys)
     val output: StateFlow<app.musicflow.playback.AudioOutput> = audioOutput.output
     val state: StateFlow<PlaybackState> = engine.state
     val progress: Flow<Progress> = engine.progress
