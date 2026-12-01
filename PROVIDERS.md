@@ -153,6 +153,14 @@ Radio, local files and direct links are never replaced.
 * **Downloadable:** YouTube Music, MusicBrainz (via its YouTube match), Audius, and direct
   non-HLS links. Not live radio and not SoundCloud, which is HLS only; a download of an HLS or
   live stream fails with "cannot be saved".
+* **Refused tracks:** when the track's own source refuses it (e.g. an age-restricted music
+  video), `AlternativeSources` looks for the same recording among single-file sources: another
+  YouTube Music upload, then Audius. The download is saved under the original track.
+* **Background:** `DownloadService`, a data-sync foreground service, runs only while downloads
+  are queued or running. Starting it from the background is not always allowed; Android 15+
+  also limits its daily time. Downloads then continue while the app is open.
+* **Wi-Fi only:** with the setting on, downloads wait for an unmetered network (state
+  *waiting for Wi-Fi*; the service stops meanwhile).
 * **Playback:** `MusicService`'s resolver asks `TrackDownloads.localStream(id)` first. A
   download added or deleted invalidates that track's cached stream. While offline, a network
   error skips to the next downloaded track in play order.

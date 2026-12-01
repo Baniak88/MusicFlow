@@ -61,6 +61,8 @@ title. Only those sources receive that search, and only while their switch is on
 
 `INTERNET`, `ACCESS_NETWORK_STATE` (streaming, connectivity monitoring), `FOREGROUND_SERVICE`,
 `FOREGROUND_SERVICE_MEDIA_PLAYBACK`, `WAKE_LOCK` (background playback),
+`FOREGROUND_SERVICE_DATA_SYNC` (downloads keep going in the background; granted at install, no
+prompt; the service runs only while downloads are queued or running),
 `READ_MEDIA_AUDIO` / `READ_EXTERNAL_STORAGE ≤ API 32` (only if you open *On this device*).
 `REQUEST_INSTALL_PACKAGES`, `UPDATE_PACKAGES_WITHOUT_USER_ACTION` (in-app updates of MusicFlow
 itself: only APKs from this project's GitHub releases, after checking the SHA-256 checksum, the

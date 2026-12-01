@@ -51,4 +51,8 @@
     <string name="auto_cat_new_releases">New releases</string>
     <string name="auto_cat_uk_charts">UK charts</string>
     <string name="auto_cat_global_charts">Global charts</string>
+    <string name="download_channel">Downloads</string>
+    <string name="download_title">Downloading for offline listening</string>
+    <string name="download_text">%1$s · %2$d left</string>
+    <string name="download_preparing">Preparing downloads…</string>
 </resources>

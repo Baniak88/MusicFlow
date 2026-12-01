@@ -137,4 +137,6 @@
     <string name="set_accent_orange">Pomarańczowy</string>
     <string name="set_accent_pink">Różowy</string>
     <string name="set_accent_red">Czerwony</string>
+    <string name="set_download_wifi">Pobieraj tylko przez Wi-Fi</string>
+    <string name="set_download_wifi_desc">Pobieranie czeka na Wi-Fi (lub inną sieć bez limitu) zamiast używać danych komórkowych.</string>
 </resources>

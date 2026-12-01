@@ -109,4 +109,5 @@
     <string name="lib_downloads_delete_all_body">The saved files are removed. The songs stay in your library and playlists.</string>
     <string name="lib_download_failed">Download failed: %1$s</string>
     <string name="lib_retry">Retry</string>
+    <string name="lib_download_wifi">Waiting for Wi-Fi – tap to cancel</string>
 </resources>

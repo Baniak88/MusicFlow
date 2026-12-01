@@ -27,6 +27,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -59,6 +60,8 @@ data class DownloadedTrack(
 
 sealed interface DownloadProgress {
     data object Queued : DownloadProgress
+    /** "Download over Wi-Fi only" is on and the phone is on mobile data. */
+    data object WaitingForWifi : DownloadProgress
     /** [fraction] is null while the size is unknown. */
     data class Running(val fraction: Float?) : DownloadProgress
     data class Failed(val error: ProviderError) : DownloadProgress
@@ -96,6 +99,12 @@ class TrackDownloads internal constructor(
     private val scope: CoroutineScope,
     private val openSource: (ResolvedStream) -> androidx.media3.datasource.DataSource,
     private val clock: () -> Long = System::currentTimeMillis,
+    /** The same recording elsewhere when the track's own source refuses it (single-file sources only). */
+    private val alternative: suspend (Track, ProviderError, AudioQuality) -> ResolvedStream? = { _, _, _ -> null },
+    /** Returns once downloading is allowed (Wi-Fi-only setting); [onWait] is called first if it must wait. */
+    private val awaitNetwork: suspend (onWait: () -> Unit) -> Unit = { },
+    /** Called when there is work to do: keeps the app alive in the background (download service). */
+    private val onWork: () -> Unit = { },
 ) {
     @Inject constructor(
         @ApplicationContext context: Context,
@@ -104,6 +113,8 @@ class TrackDownloads internal constructor(
         settings: SettingsRepository,
         diagnostics: DiagnosticsLog,
         @ApplicationScope scope: CoroutineScope,
+        alternatives: app.musicflow.playback.stream.AlternativeSources,
+        connectivity: app.musicflow.core.network.ConnectivityMonitor,
     ) : this(
         dir = File(context.filesDir, "downloads"),
         client = client,
@@ -112,6 +123,16 @@ class TrackDownloads internal constructor(
         diagnostics = diagnostics,
         scope = scope,
         openSource = { PlaybackDataSources.factory(context, client, cache = null, streams = NoStreams).createDataSource() },
+        alternative = { t, e, q -> alternatives.find(t, e, q, singleFile = true) },
+        awaitNetwork = { onWait ->
+            val wifiOnly = settings.current().downloadWifiOnly
+            val ok = { s: app.musicflow.core.model.NetworkStatus -> s.isConnected && (!wifiOnly || !s.isMetered) }
+            if (!ok(connectivity.status.value)) {
+                onWait()
+                connectivity.status.first { ok(it) }
+            }
+        },
+        onWork = { DownloadService.start(context) },
     )
 
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = false }
@@ -149,7 +170,7 @@ class TrackDownloads internal constructor(
     /** Adds tracks to the download queue (already downloaded or queued ones are skipped). */
     fun download(tracks: List<Track>) {
         val s = state.value
-        val todo = tracks.distinctBy { it.id }.filter { canDownload(it) && it.id.value !in s.done && s.pending[it.id.value] !is DownloadProgress.Queued && s.pending[it.id.value] !is DownloadProgress.Running }
+        val todo = tracks.distinctBy { it.id }.filter { canDownload(it) && it.id.value !in s.done && s.pending[it.id.value].let { p -> p == null || p is DownloadProgress.Failed } }
         if (todo.isEmpty()) return
         todo.forEach { pendingTracks[it.id.value] = it }
         synchronized(order) { order.addAll(todo) }
@@ -183,11 +204,20 @@ class TrackDownloads internal constructor(
         _state.value = DownloadsState()
     }
 
+    /** Downloads are queued or running (the download service stays up while this is true). */
+    fun isBusy(s: DownloadsState = state.value) = s.pending.values.any { it is DownloadProgress.Queued || it is DownloadProgress.Running }
+
     private fun startWorker() {
         if (worker?.isActive == true) return
+        onWork()
         worker = scope.launch(Dispatchers.IO) {
             while (true) {
-                val next = synchronized(order) { order.removeFirstOrNull() } ?: break
+                val next = synchronized(order) { order.firstOrNull() } ?: break
+                awaitNetwork {
+                    _state.update { st -> st.copy(pending = st.pending.mapValues { (_, p) -> if (p is DownloadProgress.Queued) DownloadProgress.WaitingForWifi else p }) }
+                }
+                _state.update { st -> st.copy(pending = st.pending.mapValues { (_, p) -> if (p is DownloadProgress.WaitingForWifi) DownloadProgress.Queued else p }) }
+                synchronized(order) { order.remove(next) }
                 if (state.value.pending[next.id.value] == null) continue // cancelled while queued
                 runCatching { downloadOne(next) }.onFailure { e ->
                     if (e is CancellationException && cancelled != next.id.value) throw e
@@ -207,8 +237,14 @@ class TrackDownloads internal constructor(
     private suspend fun downloadOne(track: Track) {
         val id = track.id
         _state.update { it.copy(pending = it.pending + (id.value to DownloadProgress.Running(null))) }
-        val stream = resolve(id, quality())
-        if (stream.isLive || stream.isHls) throw ProviderError.NotSupported("This track is streamed in segments and cannot be saved")
+        val q = quality()
+        val stream = try {
+            resolve(id, q).also { if (it.isLive || it.isHls) throw ProviderError.NotSupported("This track is streamed in segments and cannot be saved") }
+        } catch (e: ProviderError) {
+            // E.g. an age-restricted music video: save the same song from another upload instead.
+            if (!app.musicflow.playback.stream.StreamRepository.canFallBack(e)) throw e
+            alternative(track, e, q) ?: throw e
+        }
         dir.mkdirs()
         val name = fileName(id)
         val part = File(dir, "$name.part")

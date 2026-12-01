@@ -43,7 +43,10 @@ class TrackDownloadsTest {
 
     @After fun tearDown() { scope.cancel(); server.shutdown() }
 
-    private fun downloads(dir: File = tmp.root, failWith: ProviderError? = null): TrackDownloads {
+    private fun downloads(
+        dir: File = tmp.root, failWith: ProviderError? = null, alternativeUrl: String? = null,
+        awaitNetwork: suspend (() -> Unit) -> Unit = { }, onWork: () -> Unit = { },
+    ): TrackDownloads {
         server.dispatcher = object : Dispatcher() {
             override fun dispatch(request: RecordedRequest) = when (request.path) {
                 "/audio.webm" -> MockResponse().setHeader("Content-Type", "audio/webm").setBody(Buffer().write(audio))
@@ -62,6 +65,8 @@ class TrackDownloadsTest {
             quality = { AudioQuality.HIGH },
             diagnostics = DiagnosticsLog(), scope = scope,
             openSource = { OkHttpDataSource.Factory(client).createDataSource() },
+            awaitNetwork = awaitNetwork, onWork = onWork,
+            alternative = { _, _, _ -> alternativeUrl?.let { ResolvedStream(MediaId("yt:topic"), base + it, "audio/webm", "opus", 160, 48_000, null, null, cacheKey = "t") } },
         )
     }
 
@@ -117,6 +122,29 @@ class TrackDownloadsTest {
         assertThat(TrackDownloads.sniffExtension(f(0x1A, 0x45, 0xDF, 0xA3))).isEqualTo("webm")
         assertThat(TrackDownloads.sniffExtension(f(0, 0, 0, 0x20, 'f'.code, 't'.code, 'y'.code, 'p'.code))).isEqualTo("m4a")
         assertThat(TrackDownloads.sniffExtension(f(1, 2, 3, 4))).isEqualTo("audio")
+    }
+
+    @Test fun anAgeRestrictedTrackIsSavedFromAnotherUpload() {
+        val d = downloads(failWith = ProviderError.Restricted(ProviderError.Restricted.Reason.AGE), alternativeUrl = "audio.webm")
+        d.download(listOf(track))
+        await { d.state.first { it.done.containsKey("yt:abc") } }
+        assertThat(d.state.value.done.getValue("yt:abc").bytes).isEqualTo(audio.size.toLong())
+        // Network drops are not "refused": no other source is used for those.
+        val n = downloads(dir = tmp.newFolder(), failWith = ProviderError.Network(), alternativeUrl = "audio.webm")
+        n.download(listOf(track))
+        await { n.state.first { it.pending["yt:abc"] is DownloadProgress.Failed } }
+    }
+
+    @Test fun wifiOnlyWaitsThenDownloads() {
+        val wifi = kotlinx.coroutines.CompletableDeferred<Unit>()
+        var work = 0
+        val d = downloads(awaitNetwork = { onWait -> if (!wifi.isCompleted) { onWait(); wifi.await() } }, onWork = { work++ })
+        d.download(listOf(track))
+        await { d.state.first { it.pending["yt:abc"] == DownloadProgress.WaitingForWifi } }
+        assertThat(d.isBusy()).isFalse() // the background service may stop while waiting
+        assertThat(work).isEqualTo(1)
+        wifi.complete(Unit)
+        await { d.state.first { it.done.containsKey("yt:abc") } }
     }
 
     @Test fun onlySingleFileSourcesCanBeDownloaded() {

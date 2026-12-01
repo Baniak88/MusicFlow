@@ -3,6 +3,22 @@
 All notable changes are documented here. Format: [Keep a Changelog](https://keepachangelog.com),
 versioning: [SemVer](https://semver.org).
 
+## [1.2.0] - 2026-12-01
+
+### Added
+- **Downloads continue in the background.** They no longer stop when you leave the app: a
+  background service with a progress notification runs while songs are downloading, then stops
+  by itself. It needs the install-time permission `FOREGROUND_SERVICE_DATA_SYNC`; you are not
+  asked anything. The notification shows only if notifications are allowed for MusicFlow;
+  Library → Downloaded always shows progress.
+- **Settings → Storage → Download over Wi-Fi only:** downloads wait for Wi-Fi instead of using
+  mobile data, marked *Waiting for Wi-Fi*.
+
+### Fixed
+- **Age-restricted and other refused songs can be downloaded.** The download is taken from
+  another upload of the same song (YouTube Music "Topic" audio, or Audius), with the same
+  matching rule as playback.
+
 ## [1.1.4] - 2026-12-01
 
 ### Fixed

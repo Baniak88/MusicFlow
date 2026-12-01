@@ -137,4 +137,6 @@
     <string name="set_accent_orange">Orange</string>
     <string name="set_accent_pink">Pink</string>
     <string name="set_accent_red">Red</string>
+    <string name="set_download_wifi">Download over Wi-Fi only</string>
+    <string name="set_download_wifi_desc">Downloads wait for Wi-Fi (or another unmetered network) instead of using mobile data.</string>
 </resources>

@@ -107,6 +107,7 @@ fun TrackMenuHost(content: @Composable () -> Unit) {
                             Icons.Rounded.Close,
                             d.fraction?.let { stringResource(R.string.lib_downloading_percent, (it * 100).toInt()) } ?: stringResource(R.string.lib_download_waiting),
                         ) { vm.cancelDownload(t) }
+                        TrackDownloadUi.WaitingForWifi -> Action(Icons.Rounded.Close, stringResource(R.string.lib_download_wifi)) { vm.cancelDownload(t) }
                         TrackDownloadUi.Done -> Action(Icons.Rounded.DeleteOutline, stringResource(R.string.lib_download_delete)) { vm.deleteDownload(t); track = null }
                     }
                     t.artists.firstOrNull { it.id != null }?.let { a ->

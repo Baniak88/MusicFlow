@@ -95,6 +95,7 @@ class MusicService : MediaLibraryService() {
     @Inject lateinit var localProvider: LocalMusicProvider
     @Inject @ApplicationScope lateinit var appScope: CoroutineScope
     @Inject lateinit var downloads: app.musicflow.playback.download.TrackDownloads
+    @Inject lateinit var alternatives: app.musicflow.playback.stream.AlternativeSources
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private lateinit var player: ExoPlayer
@@ -133,7 +134,7 @@ class MusicService : MediaLibraryService() {
             quality = ::currentQuality,
             diagnostics = diagnostics,
             // Whole search within the resolver's 45 s limit (else the error would look like a network drop).
-            alternative = { t, e -> localAlternative(t) ?: kotlinx.coroutines.withTimeoutOrNull(36_000) { onlineAlternative(t, e) } },
+            alternative = { t, e -> alternatives.find(t, e, currentQuality()) },
             // The player asks by id only; every queued track is remembered in the library first.
             trackLookup = { id -> queueTracks[id.value] ?: library.cachedTrack(id) },
         )
@@ -327,51 +328,6 @@ class MusicService : MediaLibraryService() {
     private fun currentQuality(): AudioQuality {
         val net = connectivity.current()
         return if (net.isMetered) settings.qualityMobile else settings.qualityWifi
-    }
-
-    /** Uses an on-device copy only when title, artist and duration match reliably. */
-    private suspend fun localAlternative(track: Track): ResolvedStream? {
-        if (track.id.providerId == "local" || !localProvider.hasPermission()) return null
-        val match = localProvider.scan().firstOrNull { StreamRepository.isReliableAlternative(track, it) } ?: return null
-        return localProvider.resolve(match.id, AudioQuality.BEST)
-    }
-
-    /**
-     * Smart fallback: the same recording on another enabled online source, accepted only for a
-     * reliable title/artist/duration match; diagnostics name the source used.
-     *
-     * When YouTube refuses one particular video (age-restricted music video, removed upload),
-     * another upload of the song on YouTube Music (e.g. the artist's "Topic" audio) is tried
-     * first. After a bot check (the whole IP is refused) YouTube is skipped.
-     */
-    private suspend fun onlineAlternative(track: Track, error: ProviderError): ResolvedStream? {
-        if (track.id.providerId !in FALLBACK_FOR) return null // radio, local files and links have no equivalent
-        val query = listOfNotNull(track.primaryArtist, track.title).joinToString(" ").trim()
-        if (query.isEmpty()) return null
-        val ipBlocked = error is ProviderError.RateLimited && error.botCheck
-        val sources = (if (ipBlocked) emptyList() else listOf(app.musicflow.core.model.ProviderIds.YOUTUBE_MUSIC)) + FALLBACK_SOURCES
-        for (sourceId in sources) {
-            if (!registry.isEnabled(sourceId)) continue
-            if (sourceId == track.id.providerId && sourceId != app.musicflow.core.model.ProviderIds.YOUTUBE_MUSIC) continue
-            val source = registry.byId(sourceId) ?: continue
-            val stream = runCatching {
-                kotlinx.coroutines.withTimeoutOrNull(12_000) {
-                    val candidates = source.search?.search(query, app.musicflow.core.model.SearchFilter.SONGS, null)?.items.orEmpty()
-                        .filterIsInstance<app.musicflow.core.model.MediaItemSummary.TrackItem>().map { it.track }.take(10)
-                        .filter { it.id != track.id && StreamRepository.isReliableAlternative(track, it) }
-                    // A matching upload can be restricted too: try the next one.
-                    candidates.take(3).firstNotNullOfOrNull { match ->
-                        runCatching { source.streams?.resolve(match.id, currentQuality()) }
-                            .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }
-                            .getOrNull()
-                            ?.also { diagnostics.w("stream", "Fallback: ${track.id} plays from ${source.displayName} (${match.id}) after: ${error.message}") }
-                    }
-                }
-            }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.getOrNull()
-            if (stream != null) return stream
-        }
-        diagnostics.i("stream", "No reliable alternative for ${track.id} (${track.title})")
-        return null
     }
 
     private fun currentIndex() = player.currentMediaItemIndex
@@ -777,12 +733,6 @@ class MusicService : MediaLibraryService() {
     }
 
     companion object {
-        /** Sources tried, in order, when a track cannot be played from its own source. */
-        private val FALLBACK_SOURCES = listOf(app.musicflow.core.model.ProviderIds.SOUNDCLOUD, app.musicflow.core.model.ProviderIds.AUDIUS)
-        private val FALLBACK_FOR = setOf(
-            app.musicflow.core.model.ProviderIds.YOUTUBE_MUSIC, app.musicflow.core.model.ProviderIds.MUSICBRAINZ,
-            app.musicflow.core.model.ProviderIds.SOUNDCLOUD, app.musicflow.core.model.ProviderIds.AUDIUS,
-        )
 
         const val KEY_INDEX = "index"
         const val KEY_POSITION = "position"

@@ -321,6 +321,7 @@ class TrackMenuViewModel @Inject constructor(
                 is app.musicflow.playback.download.DownloadProgress.Failed -> TrackDownloadUi.Failed
                 is app.musicflow.playback.download.DownloadProgress.Running -> TrackDownloadUi.Running(p.fraction)
                 app.musicflow.playback.download.DownloadProgress.Queued -> TrackDownloadUi.Running(null)
+                app.musicflow.playback.download.DownloadProgress.WaitingForWifi -> TrackDownloadUi.WaitingForWifi
             }
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
@@ -354,6 +355,7 @@ sealed interface TrackDownloadUi {
     data class Running(val fraction: Float?) : TrackDownloadUi
     data object Done : TrackDownloadUi
     data object Failed : TrackDownloadUi
+    data object WaitingForWifi : TrackDownloadUi
 }
 
 /** "Download all" on albums, playlists and artist pages. */

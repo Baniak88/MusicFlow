@@ -17,6 +17,7 @@ import androidx.compose.material.icons.rounded.DeleteSweep
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.DownloadDone
 import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -128,6 +129,7 @@ fun LibrarySectionScreen(contentPadding: PaddingValues, vm: LibrarySectionViewMo
                             is app.musicflow.playback.download.DownloadProgress.Running -> p.fraction?.let { androidx.compose.material3.CircularProgressIndicator(progress = { it }, Modifier.size(24.dp), strokeWidth = 3.dp) }
                                 ?: androidx.compose.material3.CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 3.dp)
                             app.musicflow.playback.download.DownloadProgress.Queued -> Icon(Icons.Rounded.Schedule, stringResource(R.string.lib_download_waiting), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                            app.musicflow.playback.download.DownloadProgress.WaitingForWifi -> Icon(Icons.Rounded.Wifi, stringResource(R.string.lib_download_wifi), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         IconButton(onClick = { vm.cancelDownload(t) }) { Icon(Icons.Rounded.Close, stringResource(R.string.lib_cancel)) }
                     })

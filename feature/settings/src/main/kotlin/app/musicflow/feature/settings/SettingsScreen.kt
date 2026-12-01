@@ -161,6 +161,7 @@ fun SettingsScreen(contentPadding: PaddingValues, vm: SettingsViewModel = hiltVi
 
         item { Header(R.string.set_storage) }
         item { Clickable(stringResource(R.string.set_cache_size), stringResource(R.string.set_cache_value, s.cacheSizeMb, Formatter.formatShortFileSize(context, cacheUsed))) { dialog = "cache" } }
+        item { Toggle(stringResource(R.string.set_download_wifi), stringResource(R.string.set_download_wifi_desc), s.downloadWifiOnly, vm::setDownloadWifiOnly) }
         item { Clickable(stringResource(R.string.set_clear_cache), null) { dialog = "clear_cache" } }
 
         item { Header(R.string.set_privacy) }

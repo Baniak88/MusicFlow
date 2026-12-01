@@ -25,6 +25,8 @@ data class UserSettings(
     val qualityWifi: AudioQuality = AudioQuality.BEST,
     val qualityMobile: AudioQuality = AudioQuality.HIGH,
     val cacheSizeMb: Int = 512,
+    /** Downloads wait for an unmetered network (Wi-Fi). */
+    val downloadWifiOnly: Boolean = false,
     val autoContinueQueue: Boolean = true,
     /** Overlap between consecutive tracks, 0 = off (gapless). */
     val crossfadeSeconds: Int = 0,

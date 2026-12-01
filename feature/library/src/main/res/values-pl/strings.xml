@@ -117,4 +117,5 @@
     <string name="lib_downloads_delete_all_body">Zapisane pliki zostaną usunięte. Utwory zostają w bibliotece i na playlistach.</string>
     <string name="lib_download_failed">Nie udało się pobrać: %1$s</string>
     <string name="lib_retry">Ponów</string>
+    <string name="lib_download_wifi">Czeka na Wi-Fi – dotknij, aby anulować</string>
 </resources>

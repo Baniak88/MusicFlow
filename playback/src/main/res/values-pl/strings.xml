@@ -50,4 +50,8 @@
     <string name="auto_cat_new_releases">Nowości</string>
     <string name="auto_cat_uk_charts">Lista UK</string>
     <string name="auto_cat_global_charts">Lista światowa</string>
+    <string name="download_channel">Pobieranie</string>
+    <string name="download_title">Pobieranie do słuchania offline</string>
+    <string name="download_text">%1$s · zostało %2$d</string>
+    <string name="download_preparing">Przygotowywanie pobierania…</string>
 </resources>
