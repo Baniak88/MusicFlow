@@ -3,6 +3,21 @@
 All notable changes are documented here. Format: [Keep a Changelog](https://keepachangelog.com),
 versioning: [SemVer](https://semver.org).
 
+## [1.2.1] - 2026-12-01
+
+### Changed
+- **"New releases" are new releases:**
+  - Home lists albums, EPs and singles by the artists you like and play most, released this
+    week (*New this week*), or this month when the week has fewer than four;
+  - each card shows the release date;
+  - dates come from MusicBrainz;
+  - with MusicBrainz switched off, the section shows this year's albums of those artists from
+    YouTube Music (*New this year*);
+  - before, it was a search for "new music 2026" playlists.
+- **Shorter title:** *Artists for you*, PL: *Polecani wykonawcy*.
+- **It lists only real artist pages,** those with albums or singles. Personal and fan channels
+  (e.g. "batpl") and VEVO video channels are left out.
+
 ## [1.2.0] - 2026-12-01
 
 ### Added
