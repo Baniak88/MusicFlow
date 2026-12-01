@@ -49,7 +49,10 @@ no HTTPS, while *Radio: allow unencrypted stations* is on (see the table).
 | `soundcloud.com`, `api-v2.soundcloud.com`, `api-widget.soundcloud.com`, `a-v2.sndcdn.com`, `*.sndcdn.com`, `playback.media-streaming.soundcloud.cloud` | SoundCloud provider enabled: searching SoundCloud, opening and playing SoundCloud tracks | Search terms, track/set/user links, locale; no account |
 
 Requests carry a generic browser or client User-Agent; no identifiers, cookies or tokens are
-attached. The YouTube provider can be turned off entirely in Settings; MusicFlow then makes no
+attached. One exception, off by default: with *Settings → YouTube Music mixes* turned on, YouTube
+requests carry YouTube's cookie-consent answer (the `SOCS` consent cookie NewPipe generates). It
+holds no identifier and is the same for every user. In the EU, YouTube serves its mixes only
+after that answer. The YouTube provider can be turned off entirely in Settings; MusicFlow then makes no
 YouTube connections. The same applies to SoundCloud and Audius (separate switches).
 
 **Automatic fallback.** When a track cannot play from its own source (removed, region-locked,

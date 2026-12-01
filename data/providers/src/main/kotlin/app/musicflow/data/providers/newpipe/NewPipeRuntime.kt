@@ -14,6 +14,13 @@ import java.util.Locale
 object NewPipeRuntime {
     @Volatile private var initialized = false
 
+    /**
+     * YouTube's cookie-consent answer (EU), sent only when the user turned it on in Settings:
+     * YouTube serves its mixes (YouTube Music "radio") only after it. NewPipe offers the same switch.
+     */
+    fun setYouTubeConsent(accepted: Boolean) =
+        org.schabi.newpipe.extractor.services.youtube.YoutubeParsingHelper.setConsentAccepted(accepted)
+
     fun ensure(downloader: Downloader, locale: Locale, countryOverride: String?) {
         if (initialized) return
         synchronized(this) {

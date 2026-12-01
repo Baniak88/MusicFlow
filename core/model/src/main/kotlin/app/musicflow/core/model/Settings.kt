@@ -38,6 +38,8 @@ data class UserSettings(
     val resumeOnBluetooth: Boolean = false,
     val discoveryMode: Boolean = false,
     val youtubeProviderEnabled: Boolean = true,
+    /** Send YouTube's cookie-consent answer (needed in the EU for YouTube Music mixes). Off unless the user turns it on. */
+    val youtubeConsent: Boolean = false,
     val soundcloudProviderEnabled: Boolean = true,
     val audiusProviderEnabled: Boolean = true,
     val radioProviderEnabled: Boolean = true,

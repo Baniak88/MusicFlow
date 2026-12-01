@@ -6,6 +6,13 @@ versioning: [SemVer](https://semver.org).
 ## [1.2.0] - 2026-12-01
 
 ### Added
+- **Settings → Sources → YouTube Music mixes (accept YouTube cookies)**, off by default:
+  - in the EU, YouTube refuses its mixes ("radio" of a song) until its cookie consent is
+    accepted, so recommendations and autoplay fell back to plain "related videos", with music
+    videos and random uploaders;
+  - with this on, MusicFlow sends YouTube's consent answer, which holds no identifier, and gets
+    the real YouTube Music mixes;
+  - NewPipe offers the same switch.
 - **Skipped songs are explained.** When a song cannot be played from any source and the player
   moves on, a message says which song and why, e.g. *Skipped "…": age-restricted*. This also
   applies when you are offline and the player jumps to the next downloaded song.

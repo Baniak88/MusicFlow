@@ -139,4 +139,6 @@
     <string name="set_accent_red">Czerwony</string>
     <string name="set_download_wifi">Pobieraj tylko przez Wi-Fi</string>
     <string name="set_download_wifi_desc">Pobieranie czeka na Wi-Fi (lub inną sieć bez limitu) zamiast używać danych komórkowych.</string>
+    <string name="set_yt_consent">Miksy YouTube Music (zgoda na pliki cookie YouTube)</string>
+    <string name="set_yt_consent_desc">W UE YouTube pokazuje swoje miksy („radio” utworu) dopiero po zgodzie na pliki cookie. Po włączeniu MusicFlow wysyła tę zgodę w zapytaniach do YouTube. Lepsze polecenia i autoodtwarzanie; nic więcej nie jest wysyłane.</string>
 </resources>

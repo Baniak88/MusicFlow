@@ -139,4 +139,6 @@
     <string name="set_accent_red">Red</string>
     <string name="set_download_wifi">Download over Wi-Fi only</string>
     <string name="set_download_wifi_desc">Downloads wait for Wi-Fi (or another unmetered network) instead of using mobile data.</string>
+    <string name="set_yt_consent">YouTube Music mixes (accept YouTube cookies)</string>
+    <string name="set_yt_consent_desc">In the EU, YouTube shows its mixes ("radio" for a song) only after its cookie consent is accepted. With this on, MusicFlow sends that acceptance with YouTube requests. Better recommendations and autoplay; nothing else is sent.</string>
 </resources>

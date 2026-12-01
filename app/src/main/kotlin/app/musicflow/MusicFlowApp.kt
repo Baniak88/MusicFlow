@@ -43,6 +43,8 @@ class MusicFlowApp : Application(), SingletonImageLoader.Factory {
         scope.launch {
             settings.settings.collect { s ->
                 registry.setEnabled("yt", s.youtubeProviderEnabled)
+                // NewPipe's switch for YouTube's cookie-consent answer (EU): only when the user turned it on.
+                app.musicflow.data.providers.newpipe.NewPipeRuntime.setYouTubeConsent(s.youtubeConsent)
                 registry.setEnabled("sc", s.soundcloudProviderEnabled)
                 registry.setEnabled("au", s.audiusProviderEnabled)
                 registry.setEnabled("radio", s.radioProviderEnabled)

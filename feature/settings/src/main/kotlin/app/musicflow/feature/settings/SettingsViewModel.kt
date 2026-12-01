@@ -109,6 +109,7 @@ class SettingsViewModel @Inject constructor(
     fun setSoundCloud(v: Boolean) = viewModelScope.launch { repo.setSoundCloudEnabled(v); registry.setEnabled("sc", v) }
     fun setAudius(v: Boolean) = viewModelScope.launch { repo.setAudiusEnabled(v); registry.setEnabled("au", v) }
     fun setDownloadWifiOnly(v: Boolean) = viewModelScope.launch { repo.setDownloadWifiOnly(v) }
+    fun setYouTubeConsent(v: Boolean) = viewModelScope.launch { repo.setYouTubeConsent(v) }
     fun setRadioHttp(v: Boolean) = viewModelScope.launch { repo.setRadioAllowHttp(v) }
     fun setRadio(v: Boolean) = viewModelScope.launch { repo.setRadioEnabled(v); registry.setEnabled("radio", v) }
     fun setMusicBrainz(v: Boolean) = viewModelScope.launch { repo.setMusicBrainzEnabled(v); registry.setEnabled("mbr", v) }
