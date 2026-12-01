@@ -14,7 +14,11 @@ no account and no server of its own.**
 | Measured loudness per radio station (one number per station id) | SharedPreferences | A station starts at its own level instead of a loud first second | Clearing app data |
 | Settings | DataStore | Preferences | Uninstall / clear data |
 | Audio cache, artwork cache | App cache dir | Fewer downloads | Settings → Clear audio cache |
+| Downloaded tracks (audio file as the source served it, its artwork, and a list of what is saved) | App files dir (`files/downloads`), private to the app; no storage permission | Offline playback | Per track (⋯ → Remove download), Library → Downloaded → delete all, or uninstall |
 | Diagnostic events (max 300) | Memory only | Troubleshooting | Lost on exit; Diagnostics → Clear |
+
+A download makes the same requests as playing the track (its source, then the audio and artwork
+hosts); nothing else is sent.
 
 Android cloud backup and device-transfer are disabled (`allowBackup=false`, data extraction
 rules exclude everything); use *Backup & restore* to save a JSON file you control.

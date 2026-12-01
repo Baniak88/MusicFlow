@@ -91,8 +91,11 @@ class DownloadLiveTest {
     @Test fun youTubeTrackIsSavedWhole() {
         val f = try {
             run(YouTubeMusicProvider(client, DiagnosticsLog()), "Daft Punk Get Lucky")
-        } catch (e: ProviderError.RateLimited) {
-            println("inconclusive: YouTube asks this IP to sign in (${e.message})"); assumeTrue(false); return
+        } catch (e: Exception) {
+            // Data-centre IPs (CI) get YouTube's sign-in check or an HTML page instead of the API.
+            val blocked = e is ProviderError.RateLimited || e.message.orEmpty().contains("Got HTML document")
+            if (!blocked) throw e
+            println("inconclusive: YouTube refuses this IP (${e.message})"); assumeTrue(false); return
         }
         assertThat(isAudio(f)).isTrue()
     }

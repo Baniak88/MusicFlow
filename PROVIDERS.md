@@ -134,6 +134,26 @@ skipping the track's own source and any switched-off source. Each online source 
 Diagnostics log which source played. Plain rate limits and network errors are retried instead.
 Radio, local files and direct links are never replaced.
 
+## Offline downloads
+
+`playback/download/TrackDownloads`.
+
+* **Saving:**
+  * the stream is resolved like playback (same quality setting as Wi-Fi);
+  * the whole file is read through the playback transport (YouTube's chunked requests included)
+    into `files/downloads/<hash>.<ext>`;
+  * a `.part` file is renamed only once complete;
+  * the list `index.json` is written before the download is shown as done.
+* **Downloadable:** YouTube Music, MusicBrainz (via its YouTube match), Audius, and direct
+  non-HLS links. Not live radio and not SoundCloud, which is HLS only; a download of an HLS or
+  live stream fails with "cannot be saved".
+* **Playback:** `MusicService`'s resolver asks `TrackDownloads.localStream(id)` first. A
+  download added or deleted invalidates that track's cached stream. While offline, a network
+  error skips to the next downloaded track in play order.
+* **What is recorded:** the codec, bitrate, sample rate and loudness are stored exactly as the
+  source reported them at download time. Nothing is re-encoded, and a download is never
+  labelled lossless.
+
 ## SoundCloud (experimental)
 
 Built on the same NewPipe Extractor as YouTube Music (shared initialisation in

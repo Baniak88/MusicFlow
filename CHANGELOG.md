@@ -3,6 +3,26 @@
 All notable changes are documented here. Format: [Keep a Changelog](https://keepachangelog.com),
 versioning: [SemVer](https://semver.org).
 
+## [1.1.0] - 2026-12-01
+
+### Added
+- **Downloads for offline listening:**
+  - *Download* in a song's ⋯ menu;
+  - *Download all* on albums, playlists, artist pages and Liked songs;
+  - *Library → Downloaded* lists saved songs with progress, retry, cancel and the space used;
+  - downloaded songs carry a small mark in every list.
+- **How it works offline:**
+  - a downloaded song plays from the saved file wherever it is started: lists, the queue,
+    Android Auto (*Library → Downloaded*);
+  - volume levelling keeps working offline;
+  - without a network, playback skips ahead to the next downloaded song instead of waiting.
+- **Storage:**
+  - files are kept in the app's private storage as the source served them (no re-encoding);
+  - they are removed when the app is uninstalled.
+- **What can be downloaded:** YouTube Music, MusicBrainz matches and Audius. Not live radio, not
+  SoundCloud (it only streams in segments), and not on-device music, which is already local.
+- Downloads run while the app is open or playing.
+
 ## [1.0.1] - 2026-12-01
 
 ### Changed

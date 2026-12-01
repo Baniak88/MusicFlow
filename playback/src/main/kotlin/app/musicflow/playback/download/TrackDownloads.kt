@@ -211,9 +211,7 @@ class TrackDownloads internal constructor(
         if (stream.isLive || stream.isHls) throw ProviderError.NotSupported("This track is streamed in segments and cannot be saved")
         dir.mkdirs()
         val name = fileName(id)
-        val ext = extension(stream)
         val part = File(dir, "$name.part")
-        val file = File(dir, "$name.$ext")
         val source = openSource(stream)
         var written = 0L
         try {
@@ -244,6 +242,9 @@ class TrackDownloads internal constructor(
         } finally {
             runCatching { source.close() }
         }
+        // The source's MIME type when given, else the file's own signature (Audius states none).
+        val ext = extension(stream).takeIf { it != "audio" } ?: sniffExtension(part)
+        val file = File(dir, "$name.$ext")
         if (!part.renameTo(file)) { part.delete(); throw ProviderError.Unknown("Could not save the file") }
         val artwork = runCatching { saveArtwork(track, name) }.getOrNull()
         val record = DownloadedTrack(
@@ -302,6 +303,21 @@ class TrackDownloads internal constructor(
             s.mimeType?.contains("ogg") == true -> "ogg"
             s.mimeType?.contains("flac") == true -> "flac"
             else -> "audio"
+        }
+
+        internal fun sniffExtension(f: File): String {
+            val b = ByteArray(12)
+            val n = f.inputStream().use { it.read(b) }
+            if (n < 12) return "audio"
+            val ascii = String(b, Charsets.ISO_8859_1)
+            return when {
+                b[0] == 0x1A.toByte() && b[1] == 0x45.toByte() && b[2] == 0xDF.toByte() && b[3] == 0xA3.toByte() -> "webm"
+                ascii.substring(4, 8) == "ftyp" -> "m4a"
+                ascii.startsWith("ID3") || ((b[0].toInt() and 0xFF) == 0xFF && (b[1].toInt() and 0xE6) == 0xE2) -> "mp3"
+                ascii.startsWith("OggS") -> "ogg"
+                ascii.startsWith("fLaC") -> "flac"
+                else -> "audio"
+            }
         }
 
         /** Downloads never go through the resolver: the stream is resolved before. */

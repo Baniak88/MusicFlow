@@ -111,6 +111,14 @@ class TrackDownloadsTest {
         assertThat(tmp.root.listFiles().orEmpty().filter { it.name.endsWith(".part") || it.name.endsWith(".webm") }).isEmpty()
     }
 
+    @Test fun fileTypeFromItsSignatureWhenTheSourceGivesNone() {
+        fun f(vararg head: Int) = tmp.newFile().apply { writeBytes(head.map { it.toByte() }.toByteArray() + ByteArray(16)) }
+        assertThat(TrackDownloads.sniffExtension(f(0x49, 0x44, 0x33, 4))).isEqualTo("mp3")
+        assertThat(TrackDownloads.sniffExtension(f(0x1A, 0x45, 0xDF, 0xA3))).isEqualTo("webm")
+        assertThat(TrackDownloads.sniffExtension(f(0, 0, 0, 0x20, 'f'.code, 't'.code, 'y'.code, 'p'.code))).isEqualTo("m4a")
+        assertThat(TrackDownloads.sniffExtension(f(1, 2, 3, 4))).isEqualTo("audio")
+    }
+
     @Test fun onlySingleFileSourcesCanBeDownloaded() {
         assertThat(TrackDownloads.canDownload(Track(MediaId("yt:a"), "x"))).isTrue()
         assertThat(TrackDownloads.canDownload(Track(MediaId("au:a"), "x"))).isTrue()
