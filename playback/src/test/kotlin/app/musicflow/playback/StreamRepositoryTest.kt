@@ -64,7 +64,7 @@ class StreamRepositoryTest {
     @Test fun alternativeIsUsedOnlyForPermanentErrors() = runTest {
         val track = Track(id, "Song", durationMs = 1000)
         var altCalls = 0
-        val alt: suspend (Track) -> ResolvedStream? = { altCalls++; stream("local", null) }
+        val alt: suspend (Track, ProviderError) -> ResolvedStream? = { _, _ -> altCalls++; stream("local", null) }
         val transient = StreamRepository({ _, _ -> throw ProviderError.Network() }, { AudioQuality.HIGH }, DiagnosticsLog(), alt)
         assertThat(runCatching { transient.resolve(id, track) }.isFailure).isTrue()
         assertThat(altCalls).isEqualTo(0)
@@ -75,7 +75,7 @@ class StreamRepositoryTest {
 
     @Test fun botCheckFallsBackButOtherRateLimitsDoNot() = runTest {
         val track = Track(id, "Song", durationMs = 1000)
-        val alt: suspend (Track) -> ResolvedStream? = { stream("audius", null) }
+        val alt: suspend (Track, ProviderError) -> ResolvedStream? = { _, _ -> stream("audius", null) }
         val bot = StreamRepository({ _, _ -> throw ProviderError.RateLimited(botCheck = true) }, { AudioQuality.HIGH }, DiagnosticsLog(), alt)
         assertThat(bot.resolve(id, track).url).isEqualTo("audius")
         val limited = StreamRepository({ _, _ -> throw ProviderError.RateLimited() }, { AudioQuality.HIGH }, DiagnosticsLog(), alt)

@@ -63,6 +63,12 @@ class YouTubeHelpersTest {
     @Test fun classifiesExtractorErrors() {
         assertThat(YouTubeErrors.classify(ReCaptchaException("x", "u"))).isInstanceOf(ProviderError.RateLimited::class.java)
         // "Sign in to confirm you're not a bot" (VPN / data-centre IPs) gets its own message.
+        // The player API's LOGIN_REQUIRED texts (seen on a phone, 2026-12-01).
+        val age = YouTubeErrors.classify(org.schabi.newpipe.extractor.exceptions.ContentNotAvailableException("Got error LOGIN_REQUIRED: \"Sign in to confirm your age\""))
+        assertThat((age as ProviderError.Restricted).reason).isEqualTo(ProviderError.Restricted.Reason.AGE)
+        val notBot = YouTubeErrors.classify(org.schabi.newpipe.extractor.exceptions.ContentNotAvailableException("Got error LOGIN_REQUIRED: \"Sign in to confirm you’re not a bot\""))
+        assertThat((notBot as ProviderError.RateLimited).botCheck).isTrue()
+        assertThat(YouTubeErrors.classify(org.schabi.newpipe.extractor.exceptions.ContentNotAvailableException("Got error UNPLAYABLE: \"This video is not available\""))).isInstanceOf(ProviderError.Unavailable::class.java)
         val bot = YouTubeErrors.classify(org.schabi.newpipe.extractor.exceptions.SignInConfirmNotBotException("not a bot")) as ProviderError.RateLimited
         assertThat(bot.botCheck).isTrue()
         assertThat((YouTubeErrors.classify(ReCaptchaException("x", "u")) as ProviderError.RateLimited).botCheck).isFalse()

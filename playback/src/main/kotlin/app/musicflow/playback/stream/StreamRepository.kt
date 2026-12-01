@@ -23,7 +23,8 @@ class StreamRepository(
     private val resolveRemote: suspend (MediaId, AudioQuality) -> ResolvedStream,
     private val quality: () -> AudioQuality,
     private val diagnostics: DiagnosticsLog,
-    private val alternative: (suspend (Track) -> ResolvedStream?)? = null,
+    /** Another source for [Track] after its own failed with the given error (reliable match only). */
+    private val alternative: (suspend (Track, ProviderError) -> ResolvedStream?)? = null,
     private val clock: Clock = Clock.System,
 ) {
     private data class Key(val id: MediaId, val quality: AudioQuality)
@@ -53,7 +54,7 @@ class StreamRepository(
                 resolutions++
                 resolveRemote(id, q)
             } catch (e: ProviderError) {
-                val alt = if (canFallBack(e) && track != null) alternative?.invoke(track) else null
+                val alt = if (canFallBack(e) && track != null) alternative?.invoke(track, e) else null
                 if (alt != null) {
                     diagnostics.w("stream", "Using reliably matched alternative source for ${track?.title}")
                     alt

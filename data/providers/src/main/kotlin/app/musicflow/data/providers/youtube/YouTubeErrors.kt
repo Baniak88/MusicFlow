@@ -31,7 +31,14 @@ object YouTubeErrors {
         is PrivateContentException -> ProviderError.Unavailable("This track is private", t)
         is AccountTerminatedException -> ProviderError.Unavailable("The uploader's account was terminated", t)
         is ContentNotSupportedException -> ProviderError.NotSupported(t.message ?: "Content not supported")
-        is ContentNotAvailableException -> ProviderError.Unavailable(t.message ?: "Content not available", t)
+        // The player API's own wording when it refuses a specific video without an account.
+        is ContentNotAvailableException -> when {
+            t.message.orEmpty().contains("LOGIN_REQUIRED") && t.message.orEmpty().contains("not a bot", ignoreCase = true) ->
+                ProviderError.RateLimited("YouTube temporarily blocked anonymous access from this IP", t, botCheck = true)
+            t.message.orEmpty().contains("LOGIN_REQUIRED") && t.message.orEmpty().contains("age", ignoreCase = true) ->
+                ProviderError.Restricted(Reason.AGE, "Age-restricted on YouTube (sign-in required)", t)
+            else -> ProviderError.Unavailable(t.message ?: "Content not available", t)
+        }
         is HttpResponseException -> if (t.message?.contains("5") == true) ProviderError.Network(t.message ?: "HTTP error", t) else ProviderError.Unknown(t.message ?: "HTTP error", t)
         is ParsingException -> {
             val cause = t.cause

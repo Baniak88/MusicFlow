@@ -127,8 +127,14 @@ the app (`app_name=MusicFlow`), as Audius asks third-party apps to.
 
 When a track fails with a permanent error (removed, region-locked, not supported) or with
 YouTube's bot check (`RateLimited.botCheck`, typical behind a VPN), `StreamRepository` asks for
-an alternative. `MusicService` tries, in order: an on-device copy, then SoundCloud, then Audius,
-skipping the track's own source and any switched-off source. Each online source gets one search
+an alternative. `MusicService` tries, in order:
+1. an on-device copy;
+2. another upload of the song on YouTube Music, e.g. the artist's "Topic" audio, which is rarely
+   age-restricted when the music video is. Skipped after a bot check, which refuses the whole IP;
+3. SoundCloud, then Audius.
+
+Switched-off sources are skipped, and so is the failing track itself. Up to three matching
+candidates are tried per source, and the whole search stays within 36 s. Each online source gets one search
 (`artist title`, 15 s limit). Its result is accepted only for a reliable match:
 `StreamRepository.isReliableAlternative`, which compares title, artist and duration (±5 s).
 Diagnostics log which source played. Plain rate limits and network errors are retried instead.

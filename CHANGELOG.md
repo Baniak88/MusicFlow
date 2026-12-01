@@ -3,6 +3,19 @@
 All notable changes are documented here. Format: [Keep a Changelog](https://keepachangelog.com),
 versioning: [SemVer](https://semver.org).
 
+## [1.1.2] - 2026-12-01
+
+### Fixed
+- **Songs YouTube marks as age-restricted ("Sign in to confirm your age") now play when the song
+  exists elsewhere:**
+  - MusicFlow first looks for another upload of the same song on YouTube Music, usually the
+    artist's audio-only "Topic" version, which is rarely restricted when the music video is;
+  - then it tries SoundCloud and Audius;
+  - the same title/artist/duration match rule applies.
+- **Clearer errors:**
+  - these failures are now reported as age-restricted rather than "unavailable";
+  - a "not a bot" sign-in request is reported as the VPN / bot check.
+
 ## [1.1.1] - 2026-12-01
 
 ### Changed

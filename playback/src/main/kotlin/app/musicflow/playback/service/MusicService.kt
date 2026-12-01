@@ -132,7 +132,8 @@ class MusicService : MediaLibraryService() {
             resolveRemote = { id, q -> downloads.localStream(id) ?: registry.callFor(id, "resolve") { p -> p.streams?.resolve(id, q) ?: throw ProviderError.NotSupported() } },
             quality = ::currentQuality,
             diagnostics = diagnostics,
-            alternative = { t -> localAlternative(t) ?: onlineAlternative(t) },
+            // Whole search within the resolver's 45 s limit (else the error would look like a network drop).
+            alternative = { t, e -> localAlternative(t) ?: kotlinx.coroutines.withTimeoutOrNull(36_000) { onlineAlternative(t, e) } },
         )
         runtime.prefetcher = { t -> streams.resolve(t.id, t) }
         // A download added or deleted changes where a track plays from: forget its cached stream.
@@ -334,28 +335,40 @@ class MusicService : MediaLibraryService() {
     }
 
     /**
-     * Smart fallback: the same recording on another enabled online source (SoundCloud, Audius),
-     * accepted only for a reliable title/artist/duration match. Diagnostics name the source used.
+     * Smart fallback: the same recording on another enabled online source, accepted only for a
+     * reliable title/artist/duration match; diagnostics name the source used.
+     *
+     * When YouTube refuses one particular video (age-restricted music video, removed upload),
+     * another upload of the song on YouTube Music (e.g. the artist's "Topic" audio) is tried
+     * first. After a bot check (the whole IP is refused) YouTube is skipped.
      */
-    private suspend fun onlineAlternative(track: Track): ResolvedStream? {
+    private suspend fun onlineAlternative(track: Track, error: ProviderError): ResolvedStream? {
         if (track.id.providerId !in FALLBACK_FOR) return null // radio, local files and links have no equivalent
         val query = listOfNotNull(track.primaryArtist, track.title).joinToString(" ").trim()
         if (query.isEmpty()) return null
-        for (sourceId in FALLBACK_SOURCES) {
-            if (sourceId == track.id.providerId || !registry.isEnabled(sourceId)) continue
+        val ipBlocked = error is ProviderError.RateLimited && error.botCheck
+        val sources = (if (ipBlocked) emptyList() else listOf(app.musicflow.core.model.ProviderIds.YOUTUBE_MUSIC)) + FALLBACK_SOURCES
+        for (sourceId in sources) {
+            if (!registry.isEnabled(sourceId)) continue
+            if (sourceId == track.id.providerId && sourceId != app.musicflow.core.model.ProviderIds.YOUTUBE_MUSIC) continue
             val source = registry.byId(sourceId) ?: continue
             val stream = runCatching {
-                kotlinx.coroutines.withTimeoutOrNull(15_000) {
+                kotlinx.coroutines.withTimeoutOrNull(12_000) {
                     val candidates = source.search?.search(query, app.musicflow.core.model.SearchFilter.SONGS, null)?.items.orEmpty()
                         .filterIsInstance<app.musicflow.core.model.MediaItemSummary.TrackItem>().map { it.track }.take(10)
-                    val match = candidates.firstOrNull { StreamRepository.isReliableAlternative(track, it) } ?: return@withTimeoutOrNull null
-                    source.streams?.resolve(match.id, currentQuality())?.also {
-                        diagnostics.w("stream", "Fallback: ${track.id} plays from ${source.displayName} (${match.id})")
+                        .filter { it.id != track.id && StreamRepository.isReliableAlternative(track, it) }
+                    // A matching upload can be restricted too: try the next one.
+                    candidates.take(3).firstNotNullOfOrNull { match ->
+                        runCatching { source.streams?.resolve(match.id, currentQuality()) }
+                            .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }
+                            .getOrNull()
+                            ?.also { diagnostics.w("stream", "Fallback: ${track.id} plays from ${source.displayName} (${match.id}) after: ${error.message}") }
                     }
                 }
             }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.getOrNull()
             if (stream != null) return stream
         }
+        diagnostics.i("stream", "No reliable alternative for ${track.id} (${track.title})")
         return null
     }
 
