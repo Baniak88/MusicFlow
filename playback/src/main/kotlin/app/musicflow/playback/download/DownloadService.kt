@@ -42,12 +42,7 @@ class DownloadService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         channel()
-        val started = runCatching {
-            ServiceCompat.startForeground(
-                this, NOTIFICATION_ID, notification(null, 0, 0),
-                if (Build.VERSION.SDK_INT >= 29) ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC else 0,
-            )
-        }
+        val started = runCatching { foreground(notification(null, 0, 0)) }
         if (started.isFailure) {
             // E.g. the daily data-sync time is used up (Android 15+): downloads continue while the app is open.
             diagnostics.w("download", "Background download service not started: ${started.exceptionOrNull()?.message}")
@@ -61,11 +56,18 @@ class DownloadService : Service() {
                 val title = running?.key?.let { downloads.pendingTrack(it)?.title }
                 val left = s.pending.values.count { it is DownloadProgress.Queued || it is DownloadProgress.Running }
                 val percent = ((running?.value as? DownloadProgress.Running)?.fraction ?: 0f).times(100).toInt()
-                getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, notification(title, left, percent))
+                // Updating through startForeground (not NotificationManager.notify): the service's own
+                // notification needs no POST_NOTIFICATIONS permission, which MusicFlow does not request.
+                runCatching { foreground(notification(title, left, percent)) }
             }
         }
         return START_NOT_STICKY
     }
+
+    private fun foreground(n: android.app.Notification) = ServiceCompat.startForeground(
+        this, NOTIFICATION_ID, n,
+        if (Build.VERSION.SDK_INT >= 29) ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC else 0,
+    )
 
     private fun stop() {
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
