@@ -249,11 +249,12 @@ private fun androidx.compose.foundation.lazy.LazyListScope.onlineSections(
         item(key = "nr") {
             val nav = LocalNavigator.current
             LazyRow(contentPadding = HorizontalListPadding, horizontalArrangement = HorizontalListSpacing) {
+                val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
                 items(h.newReleases, key = { it.id.value }) { a ->
                     // Artist and release date ("12 Nov"), when the source gives an exact one.
                     val date = a.releaseDate?.takeIf { it.length >= 10 }?.let { d ->
                         runCatching {
-                            java.time.LocalDate.parse(d).format(java.time.format.DateTimeFormatter.ofPattern("d MMM", java.util.Locale.getDefault()))
+                            java.time.LocalDate.parse(d).format(java.time.format.DateTimeFormatter.ofPattern("d MMM", locale))
                         }.getOrNull()
                     }
                     app.musicflow.core.designsystem.component.MediaCard(
