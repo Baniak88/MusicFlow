@@ -172,6 +172,27 @@ class MusicBrainzProvider(
 
     override suspend fun suggestions(query: String): List<String> = emptyList()
 
+    /**
+     * Albums, EPs and singles by [artistNames] first released between [from] and [to]
+     * (ISO dates, inclusive), newest first. One request; compilations, live, remix and DJ-mix
+     * releases are left out, and so are other artists with a similar name.
+     */
+    suspend fun newReleases(artistNames: List<String>, from: String, to: String): List<Album> {
+        val names = artistNames.map { it.trim() }.filter { it.isNotEmpty() }.distinctBy { it.lowercase() }.take(12)
+        if (names.isEmpty()) return emptyList()
+        val who = names.joinToString(" OR ") { "artistname:\"" + MbMapper.phrase(it) + "\"" }
+        val q = "($who) AND firstreleasedate:[$from TO $to] AND primarytype:(album OR single OR ep) " +
+            "AND NOT secondarytype:(compilation OR live OR remix OR dj-mix OR demo)"
+        val groups = get("release-group", mapOf("query" to q, "limit" to "50"), MbReleaseGroupSearch.serializer()).releaseGroups
+        val wanted = names.map { app.musicflow.core.common.TextMatching.normalize(it) }.toSet()
+        return groups
+            .filter { g -> g.artistCredit.any { app.musicflow.core.common.TextMatching.normalize(it.name) in wanted } }
+            .filter { g -> g.firstReleaseDate.orEmpty().let { it.length >= 10 && it in from..to } }
+            .sortedByDescending { it.firstReleaseDate }
+            .distinctBy { app.musicflow.core.common.TextMatching.normalize(it.title) + "|" + MbMapper.credit(it.artistCredit).lowercase() }
+            .map { MbMapper.album(it) }
+    }
+
     // ---------------------------------------------------------------- metadata
 
     override suspend fun track(id: MediaId): Track =
@@ -262,6 +283,9 @@ object MbIds {
 internal object MbMapper {
     fun year(date: String?): Int? = date?.take(4)?.toIntOrNull()
 
+    /** Text for a quoted Lucene phrase: quotes and backslashes removed (no syntax injection). */
+    fun phrase(text: String): String = text.replace(Regex("""["\\]"""), " ").replace(Regex("""\s+"""), " ").trim()
+
     /** Query words for Lucene, with its special characters removed (no syntax injection). */
     fun luceneTerms(query: String): String =
         query.replace(Regex("""[+\-&|!(){}\[\]^"~*?:\\/]"""), " ").trim().replace(Regex("""\s+"""), " ").ifEmpty { "*" }
@@ -350,6 +374,7 @@ internal object MbMapper {
         artists = artists(g.artistCredit),
         year = year(g.firstReleaseDate),
         artworkUrl = MbIds.cover(g.id),
+        releaseDate = g.firstReleaseDate?.takeIf { it.isNotBlank() },
     )
 
     fun artist(a: MbArtist) = Artist(id = MediaId.of(MbIds.ARTIST, a.id), name = a.name)

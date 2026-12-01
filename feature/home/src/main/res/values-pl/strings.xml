@@ -16,10 +16,9 @@
     <string name="home_favorite_artists">Twoi ulubieni wykonawcy</string>
     <string name="home_on_repeat">W kółko</string>
     <string name="home_trending">Popularne utwory</string>
-    <string name="home_new_releases">Nowości</string>
     <string name="home_discover">Odkryj nową muzykę</string>
     <string name="home_discover_sub">Wykonawcy, których jeszcze nie słuchałeś</string>
-    <string name="home_artists_you_may_like">Wykonawcy, którzy mogą Ci się spodobać</string>
+    <string name="home_artists_you_may_like">Polecani wykonawcy</string>
     <string name="home_offline">Jesteś offline. Twoja biblioteka i muzyka lokalna są nadal dostępne.</string>
     <string name="home_online_disabled_title">Muzyka online jest wyłączona</string>
     <string name="home_online_disabled_body">Włącz dostawcę muzyki w Ustawieniach, aby otrzymywać rekomendacje. Muzyka lokalna nadal działa.</string>
@@ -46,4 +45,8 @@
     <string name="home_update_installing">Instalowanie…</string>
     <string name="home_update_failed">Nie zainstalowano: %1$s</string>
     <string name="home_update_browser">Przeglądarka</string>
+    <string name="home_new_week">Nowości tygodnia</string>
+    <string name="home_new_month">Nowości miesiąca</string>
+    <string name="home_new_year">Nowości w tym roku</string>
+    <string name="home_new_sub">Od wykonawców, których słuchasz</string>
 </resources>

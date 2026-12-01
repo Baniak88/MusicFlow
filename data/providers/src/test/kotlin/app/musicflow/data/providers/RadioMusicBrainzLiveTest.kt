@@ -118,6 +118,15 @@ class RadioMusicBrainzLiveTest {
         assertThat(artist.albums).isNotEmpty()
     }
 
+    @Test fun musicBrainzNewReleasesOfKnownArtists() = mbOrSkip {
+        val mb = MusicBrainzProvider(client, DiagnosticsLog(), null, ua)
+        val to = java.time.LocalDate.now(); val from = to.minusDays(365)
+        val got = mb.newReleases(listOf("Taylor Swift", "Coldplay", "Dawid Podsiadło", "Sanah", "Daft Punk"), from.toString(), to.toString())
+        println("mb new releases ($from..$to): " + got.take(10).map { "${it.releaseDate} ${it.title} / ${it.artistLine}" })
+        assertThat(got).isNotEmpty()
+        assertThat(got.all { it.releaseDate!! >= from.toString() && it.releaseDate!! <= to.toString() }).isTrue()
+    }
+
     /** End to end: a MusicBrainz recording played through a reliable YouTube Music match. */
     @Test fun musicBrainzTrackPlaysViaYouTubeMatch() = mbOrSkip {
         val yt = YouTubeMusicProvider(client, DiagnosticsLog(), { Locale.US })

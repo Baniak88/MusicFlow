@@ -33,6 +33,8 @@ data class Album(
     val year: Int? = null,
     val artworkUrl: String? = null,
     val trackCount: Int? = null,
+    /** First release date as the source states it (ISO `yyyy-mm-dd`, or less precise), when known. */
+    val releaseDate: String? = null,
 ) {
     val artistLine: String get() = artists.joinToString(", ") { it.name }
 }

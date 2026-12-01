@@ -10,6 +10,8 @@ import app.musicflow.core.model.Track
 import app.musicflow.data.providers.api.tracks
 import app.musicflow.data.providers.registry.ProviderRegistry
 import javax.inject.Inject
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import javax.inject.Singleton
 
 /** Browsable remote content: albums, artists, public playlists, related tracks. */
@@ -50,6 +52,38 @@ class CatalogRepository @Inject constructor(
 
     fun hasOnlineCatalog(): Boolean = registry.primaryCatalog() != null
 
+    /**
+     * New releases by [artistNames]: with MusicBrainz on, albums/EPs/singles first released in the
+     * last 7 days (30 when the week has fewer than 4), with exact dates. Otherwise this year's
+     * albums of those artists on the main catalogue (YouTube Music), which has no exact dates.
+     */
+    suspend fun newReleases(artistNames: List<String>, today: java.time.LocalDate = java.time.LocalDate.now()): NewReleases {
+        if (artistNames.isEmpty()) return NewReleases(emptyList(), NewReleases.Period.NONE)
+        val mb = enabled<app.musicflow.data.providers.musicbrainz.MusicBrainzProvider>()
+        if (mb != null) {
+            val got = runCatching {
+                registry.call(mb, "newReleases", policy = app.musicflow.core.common.RetryPolicy.None) { p ->
+                    (p as app.musicflow.data.providers.musicbrainz.MusicBrainzProvider).newReleases(artistNames, today.minusDays(30).toString(), today.toString())
+                }
+            }.getOrNull()
+            if (got != null) {
+                val week = got.filter { it.releaseDate.orEmpty() >= today.minusDays(7).toString() }
+                return if (week.size >= 4) NewReleases(week, NewReleases.Period.WEEK) else NewReleases(got, NewReleases.Period.MONTH)
+            }
+        }
+        val year = today.year
+        val albums = kotlinx.coroutines.coroutineScope {
+            artistNames.take(5).map { name ->
+                async {
+                    runCatching { searchItems(name, SearchFilter.ALBUMS) }.getOrDefault(emptyList())
+                        .filterIsInstance<app.musicflow.core.model.MediaItemSummary.AlbumItem>().map { it.album }
+                        .filter { a -> a.year == year && a.artists.any { app.musicflow.core.common.TextMatching.normalize(it.name) == app.musicflow.core.common.TextMatching.normalize(name) } }
+                }
+            }.awaitAll().flatten().distinctBy { it.id }
+        }
+        return NewReleases(albums, if (albums.isEmpty()) NewReleases.Period.NONE else NewReleases.Period.YEAR)
+    }
+
     private inline fun <reified T : app.musicflow.data.providers.api.MusicProvider> enabled(): T? =
         registry.enabled().filterIsInstance<T>().firstOrNull()
 
@@ -80,4 +114,10 @@ class CatalogRepository @Inject constructor(
             registry.call(mb, "facts", policy = app.musicflow.core.common.RetryPolicy.None) { (it as app.musicflow.data.providers.musicbrainz.MusicBrainzProvider).factsFor(artist.name) }
         }.getOrNull()
     }
+}
+
+/** New releases and the period they cover (shown in the section title). */
+@kotlinx.serialization.Serializable
+data class NewReleases(val albums: List<app.musicflow.core.model.Album>, val period: Period) {
+    enum class Period { WEEK, MONTH, YEAR, NONE }
 }

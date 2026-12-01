@@ -27,7 +27,9 @@ data class OnlineHome(
     val mixes: List<Mix> = emptyList(),
     val recommendedAlbums: List<Album> = emptyList(),
     val trending: List<Track> = emptyList(),
-    val newReleases: List<PlaylistSummary> = emptyList(),
+    /** New albums/EPs/singles of the artists you listen to, for [newReleasesPeriod]. */
+    val newReleases: List<Album> = emptyList(),
+    val newReleasesPeriod: NewReleases.Period = NewReleases.Period.NONE,
     val discover: List<Track> = emptyList(),
     val suggestedArtists: List<Artist> = emptyList(),
     @kotlinx.serialization.Transient val failures: List<Throwable> = emptyList(),
@@ -110,7 +112,15 @@ class HomeRepository @Inject constructor(
 
         val relatedDeferred = seeds.map { seed -> async { seed to runCatching { catalog.related(seed.id, 25) } } }
         val trendingD = async { runCatching { catalog.trending() } }
-        val newReleasesD = async { runCatching { catalog.searchItems("new music $year", SearchFilter.PLAYLISTS) } }
+        // "New releases": recent releases of the artists you favour and play most (not a generic playlist).
+        val newReleasesD = async {
+            runCatching {
+                val names = (db.library().allFavoriteArtists().map { it.name } +
+                    db.history().artistStats(now - 6 * monthMs).sortedByDescending { it.plays }.map { it.artistName })
+                    .filter { it.isNotBlank() }.distinctBy { TextMatching.normalize(it) }.take(12)
+                catalog.newReleases(names)
+            }
+        }
         val albumsD = async {
             runCatching {
                 val artists = seeds.mapNotNull { it.primaryArtist }.take(3)
@@ -154,8 +164,8 @@ class HomeRepository @Inject constructor(
             mixes = mixes,
             recommendedAlbums = safe("albums", albumsD.await(), emptyList()).distinctBy { it.id }.take(12),
             trending = trending.take(20),
-            newReleases = safe("newReleases", newReleasesD.await(), emptyList())
-                .filterIsInstance<MediaItemSummary.PlaylistItem>().map { it.playlist }.take(10),
+            newReleases = safe("newReleases", newReleasesD.await().map { it.albums }, emptyList()).take(15),
+            newReleasesPeriod = newReleasesD.await().getOrNull()?.period ?: NewReleases.Period.NONE,
             discover = discover,
             suggestedArtists = suggestedArtists,
             failures = failures,

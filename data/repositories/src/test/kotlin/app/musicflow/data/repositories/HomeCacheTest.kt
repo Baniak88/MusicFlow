@@ -4,7 +4,6 @@ import app.musicflow.core.model.Album
 import app.musicflow.core.model.Artist
 import app.musicflow.core.model.ArtistRef
 import app.musicflow.core.model.MediaId
-import app.musicflow.core.model.PlaylistSummary
 import app.musicflow.core.model.Track
 import com.google.common.truth.Truth.assertThat
 import kotlinx.serialization.json.Json
@@ -19,7 +18,7 @@ class HomeCacheTest {
             mixes = listOf(Mix("Artist", "Artist", null, listOf(t))),
             recommendedAlbums = listOf(Album(MediaId("yt:al"), "Album")),
             trending = listOf(t),
-            newReleases = listOf(PlaylistSummary(MediaId("yt:pl"), "New")),
+            newReleases = listOf(Album(MediaId("mbrg:1"), "New", releaseDate = "2026-11-28")), newReleasesPeriod = NewReleases.Period.WEEK,
             discover = listOf(t),
             suggestedArtists = listOf(Artist(MediaId("yt:UC1"), "Artist", "https://x/p.jpg")),
             failures = listOf(RuntimeException("not saved")),

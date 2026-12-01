@@ -39,6 +39,7 @@ import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.MoreHoriz
+import app.musicflow.data.repositories.NewReleases
 import app.musicflow.core.designsystem.component.PillChip
 import app.musicflow.core.designsystem.component.EqualizerBars
 import androidx.compose.foundation.layout.Arrangement
@@ -235,11 +236,31 @@ private fun androidx.compose.foundation.lazy.LazyListScope.onlineSections(
         }
     }
     if (h.newReleases.isNotEmpty()) {
-        item(key = "nr_h") { SectionHeader(stringResource(R.string.home_new_releases)) }
+        item(key = "nr_h") {
+            SectionHeader(
+                stringResource(when (h.newReleasesPeriod) {
+                    NewReleases.Period.WEEK -> R.string.home_new_week
+                    NewReleases.Period.MONTH -> R.string.home_new_month
+                    else -> R.string.home_new_year
+                }),
+                subtitle = stringResource(R.string.home_new_sub),
+            )
+        }
         item(key = "nr") {
             val nav = LocalNavigator.current
             LazyRow(contentPadding = HorizontalListPadding, horizontalArrangement = HorizontalListSpacing) {
-                items(h.newReleases, key = { it.id.value }) { PlaylistCard(it, onClick = { nav.openCollection(it.id) }) }
+                items(h.newReleases, key = { it.id.value }) { a ->
+                    // Artist and release date ("12 Nov"), when the source gives an exact one.
+                    val date = a.releaseDate?.takeIf { it.length >= 10 }?.let { d ->
+                        runCatching {
+                            java.time.LocalDate.parse(d).format(java.time.format.DateTimeFormatter.ofPattern("d MMM", java.util.Locale.getDefault()))
+                        }.getOrNull()
+                    }
+                    app.musicflow.core.designsystem.component.MediaCard(
+                        a.title, listOfNotNull(a.artistLine.ifEmpty { null }, date ?: a.year?.toString()).joinToString(" • "),
+                        a.artworkUrl, onClick = { nav.openCollection(a.id) },
+                    )
+                }
             }
         }
     }

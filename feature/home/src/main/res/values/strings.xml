@@ -16,10 +16,9 @@
     <string name="home_favorite_artists">Your favourite artists</string>
     <string name="home_on_repeat">On repeat</string>
     <string name="home_trending">Trending songs</string>
-    <string name="home_new_releases">New releases</string>
     <string name="home_discover">Discover new music</string>
     <string name="home_discover_sub">Artists you have not heard yet</string>
-    <string name="home_artists_you_may_like">Artists you may like</string>
+    <string name="home_artists_you_may_like">Artists for you</string>
     <string name="home_offline">You are offline. Your library and downloaded music are still available.</string>
     <string name="home_online_disabled_title">Online music is turned off</string>
     <string name="home_online_disabled_body">Enable a music provider in Settings to get recommendations. Local music keeps working.</string>
@@ -44,4 +43,8 @@
     <string name="home_update_installing">Installing…</string>
     <string name="home_update_failed">Not installed: %1$s</string>
     <string name="home_update_browser">Browser</string>
+    <string name="home_new_week">New this week</string>
+    <string name="home_new_month">New this month</string>
+    <string name="home_new_year">New this year</string>
+    <string name="home_new_sub">From artists you listen to</string>
 </resources>
