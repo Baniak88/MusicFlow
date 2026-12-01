@@ -68,12 +68,12 @@ android {
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             if (hasReleaseSigning) signingConfig = signingConfigs.getByName("release")
         }
-        // Test builds for testers: optimised like release (R8, ~9 MB instead of ~84 MB) but
-        // signed with the test key and installed beside the real app (".beta").
+        // The published build: optimised like release (R8, ~9 MB instead of ~84 MB) but signed
+        // with the project's test key (no store key is configured). The ".beta" id is kept so
+        // installed copies keep updating in place; the version shown has no "-beta" suffix.
         create("beta") {
             initWith(getByName("release"))
             applicationIdSuffix = ".beta"
-            versionNameSuffix = "-beta"
             signingConfig = signingConfigs.getByName(if (testStoreFile != null) "test" else "debug")
             matchingFallbacks += listOf("release")
         }

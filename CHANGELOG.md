@@ -3,6 +3,15 @@
 All notable changes are documented here. Format: [Keep a Changelog](https://keepachangelog.com),
 versioning: [SemVer](https://semver.org).
 
+## [1.0.0] - 2026-12-01
+
+First stable release; same code as 1.0.0-beta.28. The beta pre-releases are no longer published.
+
+### Changed
+- The app's version reads `1.0.0` (no "-beta" suffix).
+- The APK is still signed with the project's test key and keeps its `.beta` application id, so
+  installed copies update in place; the file name keeps `-beta.apk` for the built-in updater.
+
 ## [1.0.0-beta.28] - 2026-12-01
 
 ### Fixed
