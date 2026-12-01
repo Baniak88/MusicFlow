@@ -135,6 +135,7 @@ class MusicService : MediaLibraryService() {
         runtime.prefetcher = { t -> streams.resolve(t.id, t) }
 
         player = buildPlayer(settings)
+        player.setShuffleOrder(app.musicflow.playback.queue.ForwardShuffleOrder.startingWith(-1, 0, ::currentIndex))
         player.addListener(playerListener)
         crossfader = Crossfader(ExoCrossfadePlayer(player), { ExoCrossfadePlayer(buildFader()) }, setMainGain = { g -> crossfadeGain = g; applyVolume() }, log = { diagnostics.i("crossfade", it) }).apply {
             fadeMs = settings.crossfadeSeconds * 1000L
@@ -347,13 +348,27 @@ class MusicService : MediaLibraryService() {
         return null
     }
 
+    private fun currentIndex() = player.currentMediaItemIndex
+
+    /** Shuffle from the current track: it plays now, then every other queued track once. */
+    private fun reshuffleFromCurrent() {
+        if (!player.shuffleModeEnabled || player.mediaItemCount == 0) return
+        player.setShuffleOrder(app.musicflow.playback.queue.ForwardShuffleOrder.startingWith(player.currentMediaItemIndex, player.mediaItemCount, ::currentIndex))
+    }
+
     private val playerListener = object : Player.Listener {
+        override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) {
+            if (shuffleModeEnabled) reshuffleFromCurrent()
+        }
+
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
             val now = System.currentTimeMillis()
             if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED && reloadingIndex != null) {
                 reloadingIndex = null // same track re-resolved at a new quality: not a new listen
                 return
             }
+            // A new list was started (or the playing item was removed): shuffle it from here.
+            if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED) reshuffleFromCurrent()
             val viaCrossfade = crossfader.consumeSelfTransition()
             if (!viaCrossfade && crossfader.isActive) crossfader.finish() // user skipped during a fade
             finishListening(userSkipped = reason == Player.MEDIA_ITEM_TRANSITION_REASON_SEEK && !viaCrossfade, now = now)

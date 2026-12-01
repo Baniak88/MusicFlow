@@ -40,6 +40,7 @@ enum class ExploreCategory(val group: CategoryGroup, val query: String, val colo
     RADIO_OPEN_FM(CategoryGroup.RADIO, "@net:openfm", 0xFFF97316),
     RADIO_RMF_ON(CategoryGroup.RADIO, "@net:rmf", 0xFFE11D48),
     RADIO_ESKA(CategoryGroup.RADIO, "@net:eska", 0xFF2563EB),
+    RADIO_DI_FM(CategoryGroup.RADIO, "@net:difm", 0xFF0891B2),
     /**
      * sunshine live (Germany), from the Radio Browser directory. Geo-restricted to Germany by the
      * broadcaster: plays only with a German address (e.g. the user's own VPN); MusicFlow does not

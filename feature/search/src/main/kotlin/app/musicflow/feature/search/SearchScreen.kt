@@ -168,6 +168,7 @@ private fun Results(state: ResultsState, padding: PaddingValues, vm: SearchViewM
     val nav = LocalNavigator.current
     val menu = LocalTrackMenu.current
     val listState = rememberLazyListState()
+    app.musicflow.core.designsystem.navigation.ScrollToTopOnReselect(listState)
     val nearEnd by remember { derivedStateOf { listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index?.let { it >= listState.layoutInfo.totalItemsCount - 5 } == true } }
     LaunchedEffect(nearEnd, state.nextPageToken) { if (nearEnd) vm.loadMore() }
 

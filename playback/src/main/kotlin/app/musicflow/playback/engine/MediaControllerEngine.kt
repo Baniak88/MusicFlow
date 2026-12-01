@@ -102,8 +102,21 @@ class MediaControllerEngine @Inject constructor(
         override fun onEvents(player: Player, events: Player.Events) = refresh(player)
     }
 
+    /** Queue indices in the order they will play (the shuffle order while shuffling). */
+    private fun playOrder(p: Player): List<Int> {
+        val t = p.currentTimeline
+        if (!p.shuffleModeEnabled || t.isEmpty || t.windowCount != p.mediaItemCount) return (0 until p.mediaItemCount).toList()
+        val order = ArrayList<Int>(t.windowCount)
+        var i = t.getFirstWindowIndex(true)
+        while (i != androidx.media3.common.C.INDEX_UNSET && order.size < t.windowCount) {
+            order += i
+            i = t.getNextWindowIndex(i, Player.REPEAT_MODE_OFF, true)
+        }
+        return if (order.size == t.windowCount) order else (0 until p.mediaItemCount).toList()
+    }
+
     private fun refresh(p: Player) {
-        val queue = (0 until p.mediaItemCount).mapNotNull { i ->
+        val queue = playOrder(p).mapNotNull { i ->
             val item = p.getMediaItemAt(i)
             MediaItems.toTrack(item)?.let { QueueEntry(i, "${item.mediaId}#$i", it) }
         }

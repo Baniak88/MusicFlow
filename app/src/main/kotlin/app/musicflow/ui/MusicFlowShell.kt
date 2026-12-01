@@ -177,15 +177,19 @@ private fun BottomDock(showMini: Boolean, mini: @Composable () -> Unit, selected
 }
 
 /**
- * Bottom-bar behaviour (like Spotify / YouTube Music):
- * - each tab keeps its own back stack; switching tabs restores it,
- * - tapping the tab you are already in returns to that tab's root,
+ * Bottom-bar behaviour:
+ * - tapping a tab always opens that tab's main page (not a sub-screen left open earlier),
+ * - tapping the tab you are already in returns to that tab's main page, and there
+ *   scrolls it back to the top,
  * - the tab stays highlighted on its sub-screens (artist, album, settings…),
  * - system Back walks back through the current tab, then to Home, then exits.
  */
 internal class TabNavigation(private val nav: NavHostController, initial: String) {
     var selected by mutableStateOf(initial)
         private set
+
+    private val _scrollToTop = kotlinx.coroutines.flow.MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    val scrollToTop: kotlinx.coroutines.flow.Flow<Unit> = _scrollToTop
 
     fun onDestinationChanged(route: String?) {
         // Landing on a tab root (e.g. via Back) selects that tab.
@@ -195,15 +199,16 @@ internal class TabNavigation(private val nav: NavHostController, initial: String
     fun select(tab: String) {
         val target = tabs.first { it.route == tab }
         if (selected == tab) {
-            // Re-selecting the current tab: back to its root.
+            // Re-selecting the current tab: on its main page → scroll to the top; else back to it.
+            if (nav.currentBackStackEntry?.destination?.route == target.route) { _scrollToTop.tryEmit(Unit); return }
             if (!nav.popBackStack(target.route, inclusive = false)) nav.navigate(target.target) { launchSingleTop = true }
             return
         }
         selected = tab
         nav.navigate(target.target) {
-            popUpTo(nav.graph.findStartDestination().id) { saveState = true }
+            // Sub-screens of the tab being left are closed, so every tab opens on its main page.
+            popUpTo(nav.graph.findStartDestination().id)
             launchSingleTop = true
-            restoreState = true
         }
     }
 }
@@ -274,7 +279,10 @@ fun MusicFlowShell(events: Flow<ShellEvent>) {
         }
     }
 
-    CompositionLocalProvider(LocalNavigator provides navigator, LocalSnackbarHost provides snackbar) {
+    CompositionLocalProvider(
+        LocalNavigator provides navigator, LocalSnackbarHost provides snackbar,
+        app.musicflow.core.designsystem.navigation.LocalScrollToTop provides tabsNav.scrollToTop,
+    ) {
         TrackMenuHost {
             Box(Modifier.fillMaxSize()) {
                 Scaffold(

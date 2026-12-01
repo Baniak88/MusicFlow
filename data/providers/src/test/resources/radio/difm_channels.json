@@ -1,0 +1,2 @@
+[{"id":1,"key":"trance","name":"Trance","images":{"default":"//cdn-images.audioaddict.com/1/2/trance.png{?size,height,width,quality,pad}","square":"//cdn-images.audioaddict.com/1/2/trance_sq.png{?size,height,width,quality,pad}"}},
+ {"id":2,"key":"vocaltrance","name":"Vocal Trance","images":{"default":"http://insecure.example/x.png"}}]

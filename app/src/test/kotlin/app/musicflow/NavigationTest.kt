@@ -136,7 +136,7 @@ class TabNavigationTest {
         compose.onAllNodesWithText("Theme").assertCountEquals(0)
     }
 
-    @Test fun switchingTabsKeepsEachTabsStackAndHighlight() {
+    @Test fun switchingTabsOpensEachTabOnItsMainPage() {
         tab("explore").performClick()
         waitForText("Electronic")
         compose.onNodeWithText("Electronic").performClick()
@@ -145,11 +145,12 @@ class TabNavigationTest {
         tab("library").performClick()
         waitForText("Liked songs")
         tab("library").assertIsSelected()
-        tab("explore").performClick()   // returns to the open category (own stack)
-        waitForText("Nothing found for this category right now.")
-        tab("explore").performClick()   // second tap: back to the Explore grid
+        tab("explore").performClick()   // back on Explore's main grid, not the category left open
         waitForText("Dance")
+        compose.onAllNodesWithText("Nothing found for this category right now.").assertCountEquals(0)
         tab("explore").assertIsSelected()
+        tab("explore").performClick()   // tapping again on the main page just scrolls to the top
+        compose.onNodeWithText("Dance").assertIsDisplayed()
     }
 
     @Test fun searchTabFromHomeAndBackReturnsHome() {

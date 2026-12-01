@@ -33,5 +33,21 @@ fun interface TrackMenu {
 val LocalNavigator = staticCompositionLocalOf<AppNavigator> { error("AppNavigator not provided") }
 val LocalTrackMenu = staticCompositionLocalOf { TrackMenu { } }
 
+/** Emits when the user taps the bottom-bar tab they are already on, at its root: scroll to the top. */
+val LocalScrollToTop = staticCompositionLocalOf<kotlinx.coroutines.flow.Flow<Unit>> { kotlinx.coroutines.flow.emptyFlow() }
+
+/** Scrolls [state] back to the top when the current tab is tapped again. */
+@androidx.compose.runtime.Composable
+fun ScrollToTopOnReselect(state: androidx.compose.foundation.lazy.LazyListState) {
+    val events = LocalScrollToTop.current
+    androidx.compose.runtime.LaunchedEffect(events, state) { events.collect { state.animateScrollToItem(0) } }
+}
+
+@androidx.compose.runtime.Composable
+fun ScrollToTopOnReselect(state: androidx.compose.foundation.lazy.grid.LazyGridState) {
+    val events = LocalScrollToTop.current
+    androidx.compose.runtime.LaunchedEffect(events, state) { events.collect { state.animateScrollToItem(0) } }
+}
+
 /** App-wide snackbar host, so any screen can show transient feedback. */
 val LocalSnackbarHost = staticCompositionLocalOf { androidx.compose.material3.SnackbarHostState() }

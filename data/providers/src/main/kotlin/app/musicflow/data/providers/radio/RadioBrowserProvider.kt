@@ -249,7 +249,10 @@ class RadioBrowserProvider(
     }
 
     private suspend fun resolveNetwork(id: MediaId, s: NetworkStation): ResolvedStream {
-        val url = requireNetworks().streamUrls(s).first()
+        val candidates = requireNetworks().streamUrls(s).map(::upgradeToHttps)
+        val url = candidates.firstOrNull { it.startsWith("https://", ignoreCase = true) }
+            ?: candidates.firstOrNull { allowHttp && it.startsWith("http://", ignoreCase = true) }
+            ?: throw ProviderError.NotSupported("This station only streams over unencrypted HTTP; allow it in Settings → Providers → Radio")
         return ResolvedStream(
             mediaId = id,
             url = url,
@@ -264,7 +267,7 @@ class RadioBrowserProvider(
             cacheKey = "radio:${s.network.key}:${s.id}",
             isHls = s.isHls,
             isLive = true,
-            allowCleartext = false,
+            allowCleartext = url.startsWith("http://", ignoreCase = true),
         )
     }
 

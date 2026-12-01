@@ -104,7 +104,9 @@ fun HomeScreen(contentPadding: PaddingValues, vm: HomeViewModel = hiltViewModel(
     val continueLabel = stringResource(R.string.home_continue_listening)
 
     PullToRefreshBox(isRefreshing = refreshing, onRefresh = vm::refresh, modifier = Modifier.fillMaxSize()) {
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = contentPadding) {
+        val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+        app.musicflow.core.designsystem.navigation.ScrollToTopOnReselect(listState)
+        LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = contentPadding) {
             item(key = "header") { Header(vm.greeting, onSettings = nav::openSettings, onSearch = { nav.openSearch() }) }
             item(key = "chips") {
                 app.musicflow.core.designsystem.component.ChipRow(

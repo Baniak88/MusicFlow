@@ -83,7 +83,9 @@ fun LibraryScreen(contentPadding: PaddingValues, vm: LibraryViewModel = hiltView
 
     LibraryEventsEffect(vm.events, onOpenPlaylist = nav::openUserPlaylist)
 
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding() + 16.dp)) {
+    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+    app.musicflow.core.designsystem.navigation.ScrollToTopOnReselect(listState)
+    LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding() + 16.dp)) {
         item {
             Row(Modifier.windowInsetsPadding(WindowInsets.statusBars).padding(start = 20.dp, end = 8.dp, top = 20.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.lib_title), style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f))

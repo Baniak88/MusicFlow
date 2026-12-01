@@ -65,7 +65,9 @@ fun QueueSheet(vm: PlayerViewModel, onDismiss: () -> Unit) {
     // Local list for smooth drag-and-drop; the move is sent to the player on drop.
     var local by remember(state.queue) { mutableStateOf(state.queue) }
     var dragFrom by remember { mutableStateOf<Int?>(null) }
-    val listState = rememberLazyListState(initialFirstVisibleItemIndex = state.currentIndex.coerceAtLeast(0))
+    // While shuffling, the list shows the play order; reordering applies to the plain order only.
+    val canReorder = !state.shuffle
+    val listState = rememberLazyListState(initialFirstVisibleItemIndex = state.queue.indexOfFirst { it.index == state.currentIndex }.coerceAtLeast(0))
     val reorder = rememberReorderableLazyListState(listState) { from, to ->
         val f = local.indexOfFirst { it.uid == from.key }; val t = local.indexOfFirst { it.uid == to.key }
         if (f >= 0 && t >= 0) { if (dragFrom == null) dragFrom = local[f].index; local = local.toMutableList().apply { add(t, removeAt(f)) } }
@@ -87,7 +89,7 @@ fun QueueSheet(vm: PlayerViewModel, onDismiss: () -> Unit) {
                                 isPlaying = entry.index == state.currentIndex,
                                 trailing = {
                                     IconButton(onClick = { vm.remove(entry.index) }) { Icon(Icons.Rounded.Close, stringResource(R.string.player_remove_from_queue)) }
-                                    IconButton(onClick = {}, modifier = Modifier.draggableHandle(onDragStopped = {
+                                    if (canReorder) IconButton(onClick = {}, modifier = Modifier.draggableHandle(onDragStopped = {
                                         val from = dragFrom; val to = local.indexOfFirst { it.uid == entry.uid }
                                         if (from != null && to >= 0 && from != to) vm.move(from, to)
                                         dragFrom = null
