@@ -448,7 +448,9 @@ class MusicService : MediaLibraryService() {
                 .filterIsInstance<androidx.media3.extractor.metadata.icy.IcyInfo>()
                 .mapNotNull { it.title?.trim()?.takeIf { t -> t.isNotEmpty() && t != "-" } }.firstOrNull() ?: return
             val station = MediaItems.toTrack(item)?.title ?: item.mediaMetadata.title?.toString()
-            showNowPlaying(item.mediaId, title, station, artworkUrl = null)
+            // "Artist - Title": the song as title, "artist · station" below (as for RDS networks).
+            val (artist, song) = app.musicflow.playback.IcyTitle.split(title)
+            showNowPlaying(item.mediaId, song, listOfNotNull(artist, station).joinToString(" · ").ifEmpty { null }, artworkUrl = null)
         }
 
         override fun onTracksChanged(tracks: androidx.media3.common.Tracks) {

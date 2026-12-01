@@ -197,16 +197,16 @@ fun FullPlayer(vm: PlayerViewModel, onCollapse: () -> Unit) {
             }
 
             // Title · artist with add-to-playlist and like
-            Text(
+            ScrollingText(
                 onAir?.title ?: track?.title.orEmpty(), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = Color.White,
-                maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 14.dp),
+                center = true, modifier = Modifier.fillMaxWidth().padding(top = 14.dp),
             )
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = { track?.let(menu::open) }) {
                     Icon(Icons.AutoMirrored.Rounded.PlaylistAdd, stringResource(R.string.player_add_to_playlist), tint = Color.White)
                 }
-                Text(
-                    (if (onAir != null) listOfNotNull(onAir.artist, track?.title).joinToString(" · ") else track?.artistLine.orEmpty()), style = MaterialTheme.typography.bodyLarge, color = muted, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
+                ScrollingText(
+                    (if (onAir != null) listOfNotNull(onAir.artist, track?.title).joinToString(" · ") else track?.artistLine.orEmpty()), style = MaterialTheme.typography.bodyLarge, color = muted, center = true,
                     modifier = Modifier.weight(1f).clickable(enabled = track?.artists?.firstOrNull()?.id != null) {
                         MediaId.parseOrNull(track?.artists?.firstOrNull()?.id)?.let { onCollapse(); nav.openArtist(it) }
                     },

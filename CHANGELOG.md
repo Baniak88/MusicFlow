@@ -3,6 +3,15 @@
 All notable changes are documented here. Format: [Keep a Changelog](https://keepachangelog.com),
 versioning: [SemVer](https://semver.org).
 
+## [1.0.1] - 2026-12-01
+
+### Changed
+- **Long titles scroll:** in the player and mini player, a title or artist line that does not fit
+  slowly scrolls left (after a short pause, repeating), so the whole text can be read. This covers
+  radio "now playing" and YouTube titles alike; short texts stay still.
+- **Radio "now playing":** a station's single "Artist - Title" text is split. The song shows as
+  the title; the artist and the station show below it.
+
 ## [1.0.0] - 2026-12-01
 
 First stable release; same code as 1.0.0-beta.28. The beta pre-releases are no longer published.

@@ -76,14 +76,14 @@ fun MiniPlayer(vm: PlayerViewModel, onExpand: () -> Unit, modifier: Modifier = M
             Spacer(Modifier.width(12.dp))
             AnimatedContent(track, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "mini", modifier = Modifier.weight(1f)) { t ->
                 Column {
-                    Text(state.onAir?.title ?: t.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    ScrollingText(state.onAir?.title ?: t.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                     // The output device (e.g. Bluetooth headphones) as a small icon in the subtitle
                     // line, so the title keeps the room.
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         outputIcon(output.kind)?.let { icon ->
                             Icon(icon, outputLabel(output), Modifier.padding(end = 4.dp).size(14.dp), tint = MaterialTheme.colorScheme.primary)
                         }
-                        Text(state.onAir?.let { listOfNotNull(it.artist, t.title).joinToString(" · ") } ?: t.artistLine, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        ScrollingText(state.onAir?.let { listOfNotNull(it.artist, t.title).joinToString(" · ") } ?: t.artistLine, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }
