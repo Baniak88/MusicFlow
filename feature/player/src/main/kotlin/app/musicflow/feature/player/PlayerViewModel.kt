@@ -60,6 +60,8 @@ class PlayerViewModel @Inject constructor(
     val state: StateFlow<PlaybackState> = engine.state
     val progress: Flow<Progress> = engine.progress
     val engineStatus: StateFlow<EngineStatus> = runtime.status
+    /** Songs skipped by the player (could not be played from any source), with the reason. */
+    val skipped: kotlinx.coroutines.flow.SharedFlow<app.musicflow.playback.SkippedTrack> = runtime.skipped
     val sleep: StateFlow<SleepTimerState> = sleepTimer.state
     val equalizer: StateFlow<EqualizerState> = effects.state
     val artworkColors: StateFlow<Boolean> = settings.settings.map { it.artworkColors }.stateIn(viewModelScope, SharingStarted.Eagerly, true)

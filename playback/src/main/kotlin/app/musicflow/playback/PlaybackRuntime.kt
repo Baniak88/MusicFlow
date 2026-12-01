@@ -55,4 +55,13 @@ class PlaybackRuntime @Inject constructor() {
     }
 
     fun clearError() = _status.update { it.copy(lastError = null, lastErrorMessage = null) }
+
+    private val _skipped = kotlinx.coroutines.flow.MutableSharedFlow<SkippedTrack>(extraBufferCapacity = 8)
+    /** Songs the player skipped on its own, with the reason (shown to the user). */
+    val skipped: kotlinx.coroutines.flow.SharedFlow<SkippedTrack> = _skipped
+
+    fun reportSkipped(title: String, error: ProviderError) { _skipped.tryEmit(SkippedTrack(title, error)) }
 }
+
+/** A song the player could not play from any source and skipped. */
+data class SkippedTrack(val title: String, val error: ProviderError)

@@ -37,6 +37,7 @@ class TrackActionsTest {
     @get:Rule(order = 1) val compose = createAndroidComposeRule<MainActivity>()
     @Inject lateinit var engine: PlaybackEngine
     @Inject lateinit var playlists: PlaylistRepository
+    @Inject lateinit var runtime: app.musicflow.playback.PlaybackRuntime
 
     @Before fun inject() = hilt.inject()
 
@@ -102,5 +103,11 @@ class TrackActionsTest {
         compose.waitUntil(10_000) { compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("Download all")).fetchSemanticsNodes().isNotEmpty() }
         compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("Download all"))[0].performClick()
         waitText("Nothing here can be downloaded (radio and SoundCloud can't be saved)")
+    }
+
+    @Test fun aSkippedSongIsExplained() {
+        compose.waitForIdle()
+        runtime.reportSkipped("Some Song", app.musicflow.core.model.ProviderError.Restricted(app.musicflow.core.model.ProviderError.Restricted.Reason.AGE))
+        waitText("Skipped “Some Song”: This content is age-restricted and requires signing in, which MusicFlow does not support.")
     }
 }

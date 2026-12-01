@@ -33,6 +33,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.ui.draw.clip
+import app.musicflow.core.designsystem.component.messageRes
 import app.musicflow.core.designsystem.component.appBackground
 import androidx.compose.material.icons.rounded.Explore
 import androidx.compose.material.icons.rounded.Home
@@ -269,6 +270,14 @@ fun MusicFlowShell(events: Flow<ShellEvent>) {
     LaunchedEffect(backStack?.destination?.route) { tabsNav.onDestinationChanged(backStack?.destination?.route) }
     val context = LocalContext.current
     val resources = androidx.compose.ui.platform.LocalResources.current
+
+    // A song the player skipped on its own: say which and why (age-restricted, removed, offline…).
+    LaunchedEffect(playerVm) {
+        playerVm.skipped.collect { s ->
+            val reason = resources.getString(s.error.messageRes())
+            snackbar.showSnackbar(resources.getString(R.string.skipped_track, s.title, reason), duration = androidx.compose.material3.SnackbarDuration.Long)
+        }
+    }
 
     LaunchedEffect(events) {
         events.collect { e ->

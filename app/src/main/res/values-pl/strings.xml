@@ -6,4 +6,5 @@
     <string name="nav_library">Biblioteka</string>
     <string name="link_not_supported">Ten link nie jest obsługiwany</string>
     <string name="playback_error">Problem z odtwarzaniem: %1$s</string>
+    <string name="skipped_track">Pominięto „%1$s”: %2$s</string>
 </resources>

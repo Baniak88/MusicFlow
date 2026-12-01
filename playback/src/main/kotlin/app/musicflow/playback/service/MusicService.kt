@@ -511,6 +511,7 @@ class MusicService : MediaLibraryService() {
             }
         } else if (player.hasNextMediaItem() && consecutiveAutoSkips < 5) {
             // Permanent problem with this track only: skip it rather than stopping the queue.
+            player.currentMediaItem?.let(MediaItems::toTrack)?.let { runtime.reportSkipped(it.title, classified) }
             consecutiveAutoSkips++
             runtime.update { it.copy(autoSkipped = it.autoSkipped + 1) }
             player.seekToNextMediaItem()
@@ -530,6 +531,7 @@ class MusicService : MediaLibraryService() {
             val id = MediaId.parseOrNull(player.getMediaItemAt(i).mediaId) ?: return@repeat
             if (downloads.isDownloaded(id)) {
                 diagnostics.i("playback", "Offline: skipping to downloaded track $id")
+                player.currentMediaItem?.let(MediaItems::toTrack)?.let { runtime.reportSkipped(it.title, ProviderError.Network("Offline")) }
                 runtime.update { it.copy(autoSkipped = it.autoSkipped + 1) }
                 player.seekToDefaultPosition(i)
                 player.prepare()

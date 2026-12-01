@@ -6,6 +6,9 @@ versioning: [SemVer](https://semver.org).
 ## [1.2.0] - 2026-12-01
 
 ### Added
+- **Skipped songs are explained.** When a song cannot be played from any source and the player
+  moves on, a message says which song and why, e.g. *Skipped "…": age-restricted*. This also
+  applies when you are offline and the player jumps to the next downloaded song.
 - **Downloads continue in the background.** They no longer stop when you leave the app: a
   background service with a progress notification runs while songs are downloading, then stops
   by itself. It needs the install-time permission `FOREGROUND_SERVICE_DATA_SYNC`; you are not
