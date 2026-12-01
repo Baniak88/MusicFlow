@@ -113,10 +113,16 @@ class HomeRepository @Inject constructor(
                 tracks = listOf(seed) + engine.recommend(tracks, profile, now, year, discovery, limit = 30, excludeIds = setOf(seed.id.value)),
             )
         }
+        // Names on related tracks carry no picture: open each artist's page for its photo. Uploader
+        // accounts without an artist page or picture (e.g. fan channels) are left out.
         val suggestedArtists = allCandidates
             .mapNotNull { t -> t.artists.firstOrNull()?.let { a -> a.id?.let { Artist(MediaId(it), a.name, null) } } }
             .filter { TextMatching.normalize(it.name) !in profile.favoriteArtistKeys }
-            .distinctBy { it.id }.take(10)
+            .distinctBy { it.id }.take(14)
+            .map { a -> async { kotlinx.coroutines.withTimeoutOrNull(8_000) { runCatching { catalog.artist(a.id).artist }.getOrNull() } } }
+            .awaitAll().filterNotNull()
+            .filter { it.artworkUrl != null }
+            .take(10)
 
         OnlineHome(
             quickPicks = quickPicks,

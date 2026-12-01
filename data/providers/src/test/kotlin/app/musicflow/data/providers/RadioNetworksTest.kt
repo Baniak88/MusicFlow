@@ -52,6 +52,41 @@ class RadioNetworksTest {
         assertThat(urls).containsNoDuplicates()
     }
 
+    @Test fun rmfOnNamesAndStationPictures() {
+        val list = NetworkParsers.rmfOn("""[{"id": "4", "idname": "rnb", "slug": "rmf-rnb", "name": "RMF R&amp;B"}]""")
+        assertThat(list.single().name).isEqualTo("RMF R&B")
+        assertThat(list.single().slug).isEqualTo("rmf-rnb")
+        // Copy of www.rmfon.pl/stacja/rmf-pobudka saved on 2026-12-01 (head only).
+        assertThat(NetworkParsers.rmfLogo(res("rmfon_station_pobudka.html")))
+            .isEqualTo("https://static.rmf.pl/portal/stations/covers/rmf-pobudka/20250710155811_rmf-pobudka_600.jpg")
+        assertThat(NetworkParsers.rmfLogo("""<meta property="og:image" content="https://evil.example/x.jpg">""")).isNull()
+        assertThat(NetworkParsers.rmfLogo("<html></html>")).isNull()
+    }
+
+    @Test fun rmfOnPicturesAreFetchedOnceAndRemembered() = runBlocking {
+        val cache = java.io.File.createTempFile("rmf", ".json").apply { delete() }
+        var pages = 0
+        val c = OkHttpClient.Builder().addInterceptor(Interceptor { chain ->
+            val url = chain.request().url
+            val body = when {
+                url.encodedPath == "/json/stations.txt" -> res("rmfon_stations.json")
+                url.encodedPath.startsWith("/stacja/") -> { pages++; res("rmfon_station_pobudka.html") }
+                else -> null
+            }
+            Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(if (body == null) 404 else 200).message("x")
+                .body((body ?: "").toResponseBody("text/html".toMediaType())).build()
+        }).build()
+        val list = RadioNetworks(c, DiagnosticsLog(), logoCacheFile = cache).stations(RadioNetwork.RMF_ON)
+        assertThat(list.map { it.logoUrl }.toSet()).containsExactly("https://static.rmf.pl/portal/stations/covers/rmf-pobudka/20250710155811_rmf-pobudka_600.jpg")
+        assertThat(pages).isEqualTo(4)
+        // A new process reads them from the cache file: no page is fetched again.
+        val again = RadioNetworks(c, DiagnosticsLog(), logoCacheFile = cache).stations(RadioNetwork.RMF_ON)
+        assertThat(again.first().logoUrl).startsWith("https://static.rmf.pl/")
+        assertThat(pages).isEqualTo(4)
+        cache.delete()
+        Unit
+    }
+
     @Test fun eskaChannels() {
         val list = NetworkParsers.eska(res("eska_player.html"))
         assertThat(list.map { it.name }).containsExactly("Radio ESKA", "ESKA TOY STORY Radio", "ESKA GORĄCA 20", "ESKA’00").inOrder()

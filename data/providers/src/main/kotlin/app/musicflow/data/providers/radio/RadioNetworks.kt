@@ -9,8 +9,12 @@ import app.musicflow.core.model.ProviderError
 import app.musicflow.core.model.Track
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -47,6 +51,8 @@ data class NetworkStation(
     val logoUrl: String?,
     val isHls: Boolean,
     val category: String? = null,
+    /** The station's page name on the network's site, when it has one (RMF ON: `stacja/<slug>`). */
+    val slug: String? = null,
 )
 
 /** The song a station announces as playing now (like RDS "radio text"); only what it reports. */
@@ -64,6 +70,8 @@ class RadioNetworks(
     private val client: OkHttpClient,
     private val diagnostics: DiagnosticsLog,
     private val clock: () -> Long = System::currentTimeMillis,
+    /** Where RMF ON station pictures (found on each station's page) are remembered; null: memory only. */
+    private val logoCacheFile: java.io.File? = null,
 ) {
     private val cache = ConcurrentHashMap<RadioNetwork, Pair<Long, List<NetworkStation>>>()
 
@@ -88,7 +96,7 @@ class RadioNetworks(
         return try {
             val list = when (network) {
                 RadioNetwork.OPEN_FM -> NetworkParsers.openFm(fetch("https://open.fm/"))
-                RadioNetwork.RMF_ON -> NetworkParsers.rmfOn(fetch("https://www.rmfon.pl/json/stations.txt"))
+                RadioNetwork.RMF_ON -> withRmfLogos(NetworkParsers.rmfOn(fetch("https://www.rmfon.pl/json/stations.txt")))
                 RadioNetwork.ESKA -> NetworkParsers.eska(fetch("https://player.eska.pl/"))
             }
             if (list.isEmpty()) throw ProviderError.Parsing("${network.displayName}: no stations found on the website")
@@ -101,6 +109,53 @@ class RadioNetworks(
             }
             throw e
         }
+    }
+
+    private val json = Json { ignoreUnknownKeys = true }
+    private val logoMutex = kotlinx.coroutines.sync.Mutex()
+    @Serializable private data class CachedLogo(val url: String? = null, val at: Long = 0)
+    private var logos: MutableMap<String, CachedLogo>? = null
+    private val logoMapSerializer = kotlinx.serialization.builtins.MapSerializer(String.serializer(), CachedLogo.serializer())
+
+    /**
+     * RMF ON publishes a picture only on each station's page. They are read once (8 at a time,
+     * at most ~10 s per refresh) and remembered for 7 days, so the list costs no extra data later.
+     */
+    private suspend fun withRmfLogos(list: List<NetworkStation>): List<NetworkStation> = logoMutex.withLock {
+        val known = logos ?: loadLogos().also { logos = it }
+        val now = clock()
+        val todo = list.mapNotNull { it.slug }.filter { slug -> known[slug]?.let { now - it.at > LOGO_TTL_MS } ?: true }
+        if (todo.isNotEmpty()) {
+            val gate = kotlinx.coroutines.sync.Semaphore(8)
+            kotlinx.coroutines.withTimeoutOrNull(10_000) {
+                coroutineScope {
+                    todo.map { slug ->
+                        async {
+                            gate.acquire()
+                            try {
+                                runCatching { NetworkParsers.rmfLogo(fetch("https://www.rmfon.pl/stacja/$slug")) }
+                                    .onSuccess { url -> synchronized(known) { known[slug] = CachedLogo(url, now) } }
+                            } finally { gate.release() }
+                        }
+                    }.awaitAll()
+                }
+            }
+            saveLogos(known)
+        }
+        list.map { s -> s.slug?.let { known[it]?.url }?.let { s.copy(logoUrl = it) } ?: s }
+    }
+
+    private fun loadLogos(): MutableMap<String, CachedLogo> = runCatching {
+        val f = logoCacheFile?.takeIf { it.exists() } ?: return@runCatching mutableMapOf()
+        json.decodeFromString(logoMapSerializer, f.readText()).toMutableMap()
+    }.getOrDefault(mutableMapOf())
+
+    private suspend fun saveLogos(map: Map<String, CachedLogo>) = withContext(Dispatchers.IO) {
+        val f = logoCacheFile ?: return@withContext
+        runCatching {
+            val text = synchronized(map) { json.encodeToString(logoMapSerializer, map.toMap()) }
+            f.writeText(text)
+        }.onFailure { diagnostics.w("radio", "RMF ON pictures not saved: ${it.message}") }
     }
 
     /** All networks; a network that fails is left out. */
@@ -149,6 +204,7 @@ class RadioNetworks(
     companion object {
         const val TTL_MS = 6 * 60 * 60 * 1000L
         const val NOW_TTL_MS = 15_000L
+        const val LOGO_TTL_MS = 7 * 24 * 60 * 60 * 1000L
         const val PREFIX = "net/"
         const val BROWSER_UA = "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36"
 
@@ -225,8 +281,17 @@ object NetworkParsers {
     } catch (e: Exception) {
         throw ProviderError.Parsing("RMF ON list format changed: ${e.message}", e)
     }.filter { it.id.isNotBlank() && it.name.isNotBlank() }.map {
-        NetworkStation(RadioNetwork.RMF_ON, it.id, it.name.trim(), streamUrl = null, logoUrl = "https://www.rmfon.pl/img/z/s${it.id}.jpg", isHls = false)
+        NetworkStation(
+            RadioNetwork.RMF_ON, it.id, unescape(it.name.trim()), streamUrl = null,
+            // Only the main stations have this picture; the others get theirs from their page (rmfLogo).
+            logoUrl = "https://www.rmfon.pl/img/z/s${it.id}.jpg", isHls = false, slug = it.slug.takeIf { s -> s.isNotBlank() },
+        )
     }
+
+    /** A station page's picture (`og:image`, on static.rmf.pl), or null. */
+    fun rmfLogo(html: String): String? =
+        Regex("""<meta\s+property="og:image"\s+content="(https://[^"]+)"""").find(html)?.groupValues?.get(1)
+            ?.let(::unescape)?.takeIf { it.startsWith("https://static.rmf.pl/") || it.startsWith("https://www.rmfon.pl/") }
 
     /** RMF ON server list (`stacje/flash_aac_<id>.xml.txt`): MP3 (128 kbps) servers first, then AAC; distinct, HTTPS only. */
     fun rmfStreams(xml: String): List<String> {

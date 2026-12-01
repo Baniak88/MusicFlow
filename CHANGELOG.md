@@ -3,6 +3,19 @@
 All notable changes are documented here. Format: [Keep a Changelog](https://keepachangelog.com),
 versioning: [SemVer](https://semver.org).
 
+## [1.1.3] - 2026-12-01
+
+### Fixed
+- **RMF ON station pictures:**
+  - most RMF ON stations showed a blank tile, because their old picture address only works for
+    the four main stations;
+  - each station's picture now comes from its page on rmfon.pl, read once and remembered for a
+    week;
+  - names like "RMF R&amp;B" now read "RMF R&B".
+- **"Artists you may like" on Home has photos:**
+  - each artist's page is opened for its picture;
+  - uploader accounts without an artist page or photo (e.g. fan channels) are left out.
+
 ## [1.1.2] - 2026-12-01
 
 ### Fixed
