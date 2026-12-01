@@ -47,7 +47,7 @@ fun EqualizerScreen(contentPadding: PaddingValues, vm: PlayerViewModel = hiltVie
             Row(Modifier.windowInsetsPadding(WindowInsets.statusBars).padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = nav::back) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.player_back)) }
                 Text(stringResource(R.string.player_equalizer), style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
-                if (eq.available) Switch(eq.enabled, vm::setEqEnabled, modifier = Modifier.padding(end = 12.dp))
+                if (eq.available) app.musicflow.core.designsystem.component.MfSwitch(eq.enabled, vm::setEqEnabled, modifier = Modifier.padding(end = 12.dp))
             }
         }
         if (!eq.available) {

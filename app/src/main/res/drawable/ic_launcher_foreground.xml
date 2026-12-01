@@ -1,23 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Glass ring around a violet→magenta play button (the player's play control). Kept inside the
-     66 dp safe zone of adaptive icons. -->
+<!-- MusicFlow: a sound wave (equalizer bars) inside an open ring, accent green to teal.
+     Kept inside the 66 dp safe zone of adaptive icons. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-    <!-- Frosted glass ring -->
-    <path android:fillColor="#2EFFFFFF" android:strokeColor="#66FFFFFF" android:strokeWidth="1.2"
-        android:pathData="M54,54m-30,0a30,30 0,1 1,60 0a30,30 0,1 1,-60 0" />
-    <!-- Gradient play disc -->
-    <path android:pathData="M54,54m-22,0a22,22 0,1 1,44 0a22,22 0,1 1,-44 0">
-        <aapt:attr name="android:fillColor">
-            <gradient android:type="linear" android:startX="36" android:startY="36" android:endX="72" android:endY="72"
-                android:startColor="#FF7C3AED" android:endColor="#FFD946EF" />
+    <path android:pathData="M73.93,30.25A31,31 0,1 1,34.07,30.25" android:strokeWidth="3.5" android:strokeLineCap="round" android:fillColor="#00000000">
+        <aapt:attr name="android:strokeColor">
+            <gradient android:type="linear" android:startX="23" android:startY="23" android:endX="85" android:endY="85"
+                android:startColor="#FF4ADE80" android:endColor="#FF0EA5E9" />
         </aapt:attr>
     </path>
-    <!-- Soft highlight -->
-    <path android:fillColor="#26FFFFFF"
-        android:pathData="M36,48a19,19 0,0 1,30 -12a22,22 0,0 0,-30 12z" />
-    <!-- Rounded play symbol -->
-    <path android:fillColor="#FFFFFFFF"
-        android:pathData="M48.5,44.6c0,-2.2 2.4,-3.6 4.3,-2.4l11.9,7.4c1.8,1.1 1.8,3.7 0,4.8l-11.9,7.4c-1.9,1.2 -4.3,-0.2 -4.3,-2.4z" />
+    <path android:fillColor="#FF4ADE80" android:pathData="M68.55,26.63m-2.6,0a2.6,2.6 0,1 1,5.2 0a2.6,2.6 0,1 1,-5.2 0" />
+    <path android:pathData="M27.50,49.50a3.5,3.5 0,0 1,7,0v9.00a3.5,3.5 0,0 1,-7,0zM39.00,42.50a3.5,3.5 0,0 1,7,0v23.00a3.5,3.5 0,0 1,-7,0zM50.50,34.50a3.5,3.5 0,0 1,7,0v39.00a3.5,3.5 0,0 1,-7,0zM62.00,42.50a3.5,3.5 0,0 1,7,0v23.00a3.5,3.5 0,0 1,-7,0zM73.50,49.50a3.5,3.5 0,0 1,7,0v9.00a3.5,3.5 0,0 1,-7,0z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="54" android:startY="30" android:endX="54" android:endY="78"
+                android:startColor="#FF4ADE80" android:endColor="#FF14B8A6" />
+        </aapt:attr>
+    </path>
 </vector>

@@ -104,10 +104,11 @@
     </plurals>
     <string name="lib_downloads">Downloaded</string>
     <string name="lib_downloads_used">%1$s used</string>
-    <string name="lib_downloads_empty">Nothing downloaded yet. Tap ⋯ next to a song, or the download button on an album or playlist, to listen offline.</string>
+    <string name="lib_downloads_empty">Tap ⋯ next to a song, or the download button on an album or playlist, to listen offline.</string>
     <string name="lib_downloads_delete_all">Delete all downloads</string>
     <string name="lib_downloads_delete_all_body">The saved files are removed. The songs stay in your library and playlists.</string>
     <string name="lib_download_failed">Download failed: %1$s</string>
     <string name="lib_retry">Retry</string>
     <string name="lib_download_wifi">Waiting for Wi-Fi – tap to cancel</string>
+    <string name="lib_downloads_empty_title">Nothing downloaded yet</string>
 </resources>

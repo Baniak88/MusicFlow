@@ -108,7 +108,7 @@ fun LibrarySectionScreen(contentPadding: PaddingValues, vm: LibrarySectionViewMo
                 }
             }
             is SectionContent.Downloads -> {
-                if (c.tracks.isEmpty() && c.pending.isEmpty()) item { MessageState(stringResource(R.string.lib_downloads_empty), icon = Icons.Rounded.Download) }
+                if (c.tracks.isEmpty() && c.pending.isEmpty()) item { MessageState(stringResource(R.string.lib_downloads_empty_title), body = stringResource(R.string.lib_downloads_empty), icon = Icons.Rounded.Download) }
                 if (c.tracks.isNotEmpty()) item {
                     Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
                         Text(

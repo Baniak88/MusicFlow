@@ -147,11 +147,11 @@ fun SettingsScreen(contentPadding: PaddingValues, vm: SettingsViewModel = hiltVi
                         Text(h.displayName + if (h.experimental) " · " + stringResource(R.string.set_experimental) else "", style = MaterialTheme.typography.titleSmall)
                         Text(statusLabel(h.status) + (h.lastError?.let { " — $it" } ?: ""), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
                     }
-                    if (h.providerId == "yt") Switch(s.youtubeProviderEnabled, vm::setYouTube)
-                    if (h.providerId == "sc") Switch(s.soundcloudProviderEnabled, vm::setSoundCloud)
-                    if (h.providerId == "au") Switch(s.audiusProviderEnabled, vm::setAudius)
-                    if (h.providerId == "radio") Switch(s.radioProviderEnabled, vm::setRadio)
-                    if (h.providerId == "mbr") Switch(s.musicbrainzEnabled, vm::setMusicBrainz)
+                    if (h.providerId == "yt") app.musicflow.core.designsystem.component.MfSwitch(s.youtubeProviderEnabled, vm::setYouTube)
+                    if (h.providerId == "sc") app.musicflow.core.designsystem.component.MfSwitch(s.soundcloudProviderEnabled, vm::setSoundCloud)
+                    if (h.providerId == "au") app.musicflow.core.designsystem.component.MfSwitch(s.audiusProviderEnabled, vm::setAudius)
+                    if (h.providerId == "radio") app.musicflow.core.designsystem.component.MfSwitch(s.radioProviderEnabled, vm::setRadio)
+                    if (h.providerId == "mbr") app.musicflow.core.designsystem.component.MfSwitch(s.musicbrainzEnabled, vm::setMusicBrainz)
                 }
             }
         }
@@ -305,7 +305,7 @@ private fun Toggle(title: String, desc: String?, value: Boolean, onChange: (Bool
             desc?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
         Spacer(Modifier.width(12.dp))
-        Switch(value, onChange)
+        app.musicflow.core.designsystem.component.MfSwitch(value, onChange)
     }
 }
 

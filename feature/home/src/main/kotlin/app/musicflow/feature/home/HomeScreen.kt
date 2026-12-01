@@ -10,6 +10,7 @@ import android.net.Uri
 import android.content.Intent
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -131,7 +132,7 @@ fun HomeScreen(contentPadding: PaddingValues, vm: HomeViewModel = hiltViewModel(
             if (showSongs && continueList.isNotEmpty()) {
                 item(key = "continue_h") { SectionHeader(continueLabel, onSeeAll = { nav.openLibrarySection(LibrarySection.RECENT) }) }
                 item(key = "continue") {
-                    TrackRowsPager(continueList, playing.current?.id, playing.isPlaying, onPlay = { i -> vm.play(continueList, i, continueLabel) }, onMore = menu::open)
+                    ContinueGrid(continueList, playing.current?.id, playing.isPlaying, onPlay = { i -> vm.play(continueList, i, continueLabel) }, onMore = menu::open)
                 }
             }
 
@@ -380,6 +381,44 @@ private fun TrackCardRow(tracks: List<Track>, onPlay: (Int) -> Unit) {
 }
 
 enum class HomeFilter(val label: Int) { ALL(R.string.home_filter_all), SONGS(R.string.home_filter_songs), ALBUMS(R.string.home_filter_albums), ARTISTS(R.string.home_filter_artists) }
+
+/**
+ * "Continue listening" as an even grid of compact tiles (two columns, up to three rows): artwork,
+ * title and artist. Tap plays, long press opens the song's menu. An odd extra tile is left out so
+ * the grid stays symmetric.
+ */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun ContinueGrid(tracks: List<Track>, currentId: app.musicflow.core.model.MediaId?, isPlaying: Boolean, onPlay: (Int) -> Unit, onMore: (Track) -> Unit) {
+    val n = tracks.size.coerceAtMost(6).let { if (it > 1 && it % 2 == 1) it - 1 else it }
+    Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        tracks.take(n).chunked(2).forEachIndexed { row, pair ->
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                pair.forEachIndexed { col, t ->
+                    val i = row * 2 + col
+                    val current = t.id == currentId
+                    Row(
+                        Modifier.weight(1f).height(60.dp)
+                            .clip(MaterialTheme.shapes.medium)
+                            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                            .combinedClickable(onClick = { onPlay(i) }, onLongClick = { onMore(t) }),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Artwork(t.artworkUrl, Modifier.size(60.dp), shape = androidx.compose.foundation.shape.RoundedCornerShape(0.dp))
+                        Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
+                            Text(t.title, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                color = if (current) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
+                            Text(t.artistLine, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        if (current) Box(Modifier.padding(end = 10.dp).size(18.dp), contentAlignment = Alignment.Center) { EqualizerBars(isPlaying) }
+                    }
+                }
+                if (pair.size == 1) Spacer(Modifier.weight(1f))
+            }
+        }
+    }
+}
 
 /** Pages of three rows (artwork, title, artist, now-playing bars or ⋯), swiped horizontally. */
 @OptIn(ExperimentalFoundationApi::class)

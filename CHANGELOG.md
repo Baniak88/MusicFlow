@@ -3,6 +3,18 @@
 All notable changes are documented here. Format: [Keep a Changelog](https://keepachangelog.com),
 versioning: [SemVer](https://semver.org).
 
+## [1.2.4] - 2026-12-01
+
+### Changed
+- **New app icon:** a sound wave (equalizer bars) inside an open ring, green to teal on near
+  black, matching the app's accent. The themed (monochrome) icon and the status-bar icon match.
+- **Continue listening** is an even grid of compact tiles (two columns, up to three rows). It
+  replaces the swipeable list, which looked unbalanced with a single song.
+- **Switches:** off is clearly a switch too, with a light knob and a visible outline, in
+  Settings and the equalizer.
+- **Mixes never show a blank tile:** without the seed song's artwork, the first song's is used.
+- **The empty Downloaded page** uses the same title-and-hint layout as the other empty pages.
+
 ## [1.2.3] - 2026-12-01
 
 ### Changed

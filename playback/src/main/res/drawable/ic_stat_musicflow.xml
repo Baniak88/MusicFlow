@@ -1,5 +1,8 @@
+<!-- Status-bar icon: the app icon's sound wave in an open ring, white on transparent. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
-    <path android:fillColor="#FFFFFFFF" android:pathData="M6,6.4c0,-1 1.1,-1.6 2,-1.1l8,4.8c0.9,0.5 0.9,1.8 0,2.4l-8,4.8c-0.9,0.5 -2,-0.1 -2,-1.1z" />
-    <path android:fillColor="#00000000" android:strokeColor="#FFFFFFFF" android:strokeWidth="1.6" android:strokeLineCap="round" android:pathData="M19,8.5c1.2,2 1.2,5 0,7" />
+    <path android:fillColor="#00000000" android:strokeColor="#FFFFFFFF" android:strokeWidth="1.5" android:strokeLineCap="round"
+        android:pathData="M18.17,4.65A9.6,9.6 0,1 1,5.83,4.65" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M16.21,3.37m-0.9,0a0.9,0.9 0,1 1,1.8 0a0.9,0.9 0,1 1,-1.8 0" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M4.94,11.02a0.97,0.97 0,0 1,1.94,0v1.97a0.97,0.97 0,0 1,-1.94,0zM7.98,9.31a0.97,0.97 0,0 1,1.94,0v5.39a0.97,0.97 0,0 1,-1.94,0zM11.03,7.35a0.97,0.97 0,0 1,1.94,0v9.30a0.97,0.97 0,0 1,-1.94,0zM14.07,9.31a0.97,0.97 0,0 1,1.94,0v5.39a0.97,0.97 0,0 1,-1.94,0zM17.12,11.02a0.97,0.97 0,0 1,1.94,0v1.97a0.97,0.97 0,0 1,-1.94,0z" />
 </vector>

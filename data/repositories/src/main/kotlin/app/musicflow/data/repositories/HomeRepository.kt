@@ -145,7 +145,8 @@ class HomeRepository @Inject constructor(
             Mix(
                 title = seed.primaryArtist ?: seed.title,
                 seedArtist = seed.primaryArtist.orEmpty(),
-                artworkUrl = seed.artworkUrl,
+                // A mix never shows a blank tile: the seed's artwork, else its first song's.
+                artworkUrl = seed.artworkUrl ?: tracks.firstNotNullOfOrNull { it.artworkUrl },
                 tracks = listOf(seed) + engine.recommend(tracks, profile, now, year, discovery, limit = 30, excludeIds = setOf(seed.id.value)),
             )
         }

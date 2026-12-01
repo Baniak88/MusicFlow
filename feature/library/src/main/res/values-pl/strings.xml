@@ -112,10 +112,11 @@
     </plurals>
     <string name="lib_downloads">Pobrane</string>
     <string name="lib_downloads_used">zajmuje %1$s</string>
-    <string name="lib_downloads_empty">Nic jeszcze nie pobrano. Dotknij ⋯ przy utworze albo przycisku pobierania na albumie lub playliście, aby słuchać offline.</string>
+    <string name="lib_downloads_empty">Dotknij ⋯ przy utworze albo przycisku pobierania na albumie lub playliście, aby słuchać offline.</string>
     <string name="lib_downloads_delete_all">Usuń wszystkie pobrane</string>
     <string name="lib_downloads_delete_all_body">Zapisane pliki zostaną usunięte. Utwory zostają w bibliotece i na playlistach.</string>
     <string name="lib_download_failed">Nie udało się pobrać: %1$s</string>
     <string name="lib_retry">Ponów</string>
     <string name="lib_download_wifi">Czeka na Wi-Fi – dotknij, aby anulować</string>
+    <string name="lib_downloads_empty_title">Nic jeszcze nie pobrano</string>
 </resources>

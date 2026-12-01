@@ -1,5 +1,8 @@
 package app.musicflow
 
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.test.performTouchInput
 import android.graphics.Bitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.captureToImage
@@ -34,6 +37,7 @@ class ScreenshotTest {
     @get:Rule(order = 1) val compose = createAndroidComposeRule<MainActivity>()
     @javax.inject.Inject lateinit var engine: app.musicflow.playback.engine.PlaybackEngine
     @javax.inject.Inject lateinit var playlists: app.musicflow.data.repositories.PlaylistRepository
+    @javax.inject.Inject lateinit var library: app.musicflow.data.repositories.LibraryRepository
 
     private val dir = System.getenv("MF_SCREENSHOTS")
 
@@ -57,11 +61,28 @@ class ScreenshotTest {
             app.musicflow.core.model.Track(app.musicflow.core.model.MediaId("url:https://example.com/$i.mp3"), t,
                 artists = listOf(app.musicflow.core.model.ArtistRef(null, a)), durationMs = 200_000)
         }
+        // Some listening history, so Home shows "Continue listening".
+        kotlinx.coroutines.runBlocking {
+            val now = System.currentTimeMillis()
+            (tracks + listOf("Hangnail" to "Nickelback", "Kombii" to "Pokolenie", "Zalef" to "Krzyk").mapIndexed { i, (t, a) ->
+                app.musicflow.core.model.Track(app.musicflow.core.model.MediaId("url:https://example.com/h$i.mp3"), t, listOf(app.musicflow.core.model.ArtistRef(null, a)), durationMs = 200_000)
+            }).forEachIndexed { i, t -> library.remember(t); library.recordPlay(t, now - (i + 1) * 600_000L, 60_000, userSkipped = false) }
+        }
         compose.runOnUiThread { engine.play(tracks, 0) }
         compose.waitUntil(10_000) { compose.onAllNodesWithText("Rysa na szkle").fetchSemanticsNodes().isNotEmpty() }
         shot("01-home")
         compose.onNodeWithTag("tab_explore").performClick(); shot("02-explore")
         compose.onNodeWithTag("tab_search").performClick(); shot("03-search")
         compose.onNodeWithTag("tab_library").performClick(); shot("04-library")
+        compose.onAllNodesWithText("Rock")[0].performClick(); shot("05-playlist")
+        compose.onNodeWithTag("tab_library").performClick()
+        compose.onAllNodesWithText("Downloaded")[0].performClick(); shot("06-downloads")
+        compose.onNodeWithTag("tab_home").performClick()
+        compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("Settings"))[0].performClick(); shot("07-settings")
+        compose.onRoot().performTouchInput { swipeUp(startY = bottom * 0.9f, endY = top + 10f) }; shot("08-settings-2")
+        compose.onRoot().performTouchInput { swipeUp(startY = bottom * 0.9f, endY = top + 10f) }; shot("09-settings-3")
+        compose.onNodeWithTag("mini_player").performTouchInput { click(androidx.compose.ui.geometry.Offset(width * 0.12f, centerY)) }
+        compose.waitUntil(10_000) { compose.onAllNodes(androidx.compose.ui.test.hasTestTag("full_player")).fetchSemanticsNodes().isNotEmpty() }
+        shot("10-player")
     }
 }
