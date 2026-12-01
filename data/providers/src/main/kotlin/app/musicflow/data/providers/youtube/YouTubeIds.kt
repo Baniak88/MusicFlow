@@ -52,7 +52,10 @@ object YouTubeIds {
         Regex("""[?&]clen=(\d+)""").find(streamUrl)?.groupValues?.get(1)?.toLongOrNull()
 
     /** Removes the " - Topic" suffix YouTube adds to auto-generated artist channels. */
-    fun cleanArtistName(name: String?): String? = name?.removeSuffix(" - Topic")?.trim()?.ifEmpty { null }
+    /** "Coma - Topic" → "Coma", "KombiiVEVO" → "Kombii" (the channel name without its suffix). */
+    fun cleanArtistName(name: String?): String? = name?.removeSuffix(" - Topic")?.trim()
+        ?.let { n -> if (n.length > 4 && n.endsWith("VEVO")) n.removeSuffix("VEVO").trim() else n }
+        ?.ifEmpty { null }
 
     /**
      * Requests the highest-resolution variant of YouTube/Google artwork URLs.

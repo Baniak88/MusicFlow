@@ -16,8 +16,8 @@
     <string name="home_favorite_artists">Twoi ulubieni wykonawcy</string>
     <string name="home_on_repeat">W kółko</string>
     <string name="home_trending">Popularne utwory</string>
-    <string name="home_discover">Odkryj nową muzykę</string>
-    <string name="home_discover_sub">Wykonawcy, których jeszcze nie słuchałeś</string>
+    <string name="home_discover">Do odkrycia</string>
+    <string name="home_discover_sub">Podobni wykonawcy, których jeszcze nie słuchałeś</string>
     <string name="home_artists_you_may_like">Polecani wykonawcy</string>
     <string name="home_offline">Jesteś offline. Twoja biblioteka i muzyka lokalna są nadal dostępne.</string>
     <string name="home_online_disabled_title">Muzyka online jest wyłączona</string>
@@ -49,4 +49,7 @@
     <string name="home_new_month">Nowości miesiąca</string>
     <string name="home_new_year">Nowości w tym roku</string>
     <string name="home_new_sub">Od wykonawców, których słuchasz</string>
+    <string name="home_mixes_title">Polecenia mogą lepiej pasować do Twojego gustu</string>
+    <string name="home_mixes_body">YouTube w UE pokazuje miksy utworów dopiero po zgodzie na pliki cookie. Bez nich polecenia pochodzą ze zwykłych „powiązanych filmów”.</string>
+    <string name="home_mixes_action">Włącz miksy YouTube Music w Ustawieniach</string>
 </resources>

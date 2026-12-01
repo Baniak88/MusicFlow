@@ -247,6 +247,7 @@ class YouTubeMusicProvider(
         val name = YouTubeIds.cleanArtistName(info.name) ?: info.name
         val artist = Artist(id, name, YouTubeMapper.bestImage(info.avatars), info.subscriberCount.takeIf { it > 0 })
 
+        var hasReleasesTab = false
         val releases = async {
             val fromTab = runCatching {
                 io("artist.releases") {
@@ -256,6 +257,7 @@ class YouTubeMusicProvider(
                     }
                 }
             }.getOrDefault(emptyList())
+            hasReleasesTab = fromTab.isNotEmpty()
             // Artist channels often expose no "Releases" tab through the extractor: fall back to an
             // album search, keeping only albums credited to this artist.
             fromTab.ifEmpty {
@@ -282,6 +284,8 @@ class YouTubeMusicProvider(
             topTracks = top.await(),
             albums = all.filter { (it.trackCount ?: 99) > 3 },
             singles = all.filter { (it.trackCount ?: 99) <= 3 },
+            // Artist channels list their releases, or are YouTube's "Topic" channels.
+            isArtist = hasReleasesTab || info.name.endsWith(" - Topic") || info.isVerified,
             description = info.description?.takeIf { it.isNotBlank() },
         )
     }
@@ -378,6 +382,13 @@ class YouTubeMusicProvider(
 
     // ---------------------------------------------------------------- recommendations
 
+    /**
+     * YouTube refused its mix ("radio") because its cookie consent was not given (EU). Related
+     * tracks then come from plain "related videos", which follow taste much less well.
+     */
+    @Volatile var mixNeedsConsent: Boolean = false
+        private set
+
     override suspend fun related(seed: MediaId, limit: Int): List<Track> {
         if (seed.providerId != YouTubeIds.TRACK) return emptyList()
         val s = service()
@@ -387,7 +398,9 @@ class YouTubeMusicProvider(
                 PlaylistInfo.getInfo(s, "https://www.youtube.com/watch?v=${seed.key}&list=RDAMVM${seed.key}")
                     .relatedItems.mapNotNull { YouTubeMapper.track(it) }
             }
-        }.getOrElse { emptyList() }
+        }.onSuccess { mixNeedsConsent = false }
+            .onFailure { mixNeedsConsent = generateSequence(it) { e -> e.cause }.any { e -> e.message.orEmpty().contains("Consent", ignoreCase = true) } }
+            .getOrElse { emptyList() }
         val tracks = mix.ifEmpty {
             io("related.stream") {
                 StreamInfo.getInfo(s, YouTubeIds.watchUrl(seed.key)).relatedItems
@@ -395,7 +408,7 @@ class YouTubeMusicProvider(
             }
         }
         return tracks
-            .filterNot { isDerivative(it.title) }
+            .filterNot { isDerivative(it.title) || isJunkUpload(it.title) }
             .filter { it.id != seed && (it.durationMs ?: 180_000L) in 60_000L..900_000L }
             .distinctBy { TextMatching.trackKey(it.title, it.primaryArtist) }
             .take(limit)
@@ -413,6 +426,14 @@ class YouTubeMusicProvider(
         private const val NONE = "-"
 
         /** True for sped-up/slowed/8D/etc. re-uploads, including letter-spaced spellings. */
+        /** Fan re-uploads rather than releases: video file names, lyric videos, "tekst" uploads. */
+        fun isJunkUpload(title: String): Boolean = JUNK.containsMatchIn(title)
+
+        private val JUNK = Regex(
+            """(\.(mpg|mpeg|avi|wmv|flv|mkv|mp4|mp3|3gp)\b|\b(lyrics?|lyric video|tekst|z tekstem|napisy|karaoke|full album|cały album|playlist)\b)""",
+            RegexOption.IGNORE_CASE,
+        )
+
         fun isDerivative(title: String): Boolean =
             DERIVATIVE.containsMatchIn(title) || DERIVATIVE_COMPACT.containsMatchIn(title.replace(" ", "").lowercase())
 

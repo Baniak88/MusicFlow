@@ -265,6 +265,22 @@ private fun androidx.compose.foundation.lazy.LazyListScope.onlineSections(
             }
         }
     }
+    if (h.mixesNeedConsent) {
+        item(key = "consent") {
+            val nav = LocalNavigator.current
+            Surface(
+                onClick = nav::openSettings, shape = MaterialTheme.shapes.large,
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+            ) {
+                Column(Modifier.padding(16.dp)) {
+                    Text(stringResource(R.string.home_mixes_title), style = MaterialTheme.typography.titleSmall)
+                    Text(stringResource(R.string.home_mixes_body), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
+                    Text(stringResource(R.string.home_mixes_action), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 8.dp))
+                }
+            }
+        }
+    }
     if (h.discover.isNotEmpty()) {
         item(key = "disc_h") { SectionHeader(stringResource(R.string.home_discover), subtitle = stringResource(R.string.home_discover_sub)) }
         item(key = "disc") { val label = stringResource(R.string.home_discover); TrackCardRow(h.discover) { i -> vm.play(h.discover, i, label) } }

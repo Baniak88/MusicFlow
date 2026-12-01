@@ -52,6 +52,10 @@ class CatalogRepository @Inject constructor(
 
     fun hasOnlineCatalog(): Boolean = registry.primaryCatalog() != null
 
+    /** YouTube refused its mixes for lack of cookie consent (EU): recommendations are weaker. */
+    fun youTubeMixesNeedConsent(): Boolean =
+        enabled<app.musicflow.data.providers.youtube.YouTubeMusicProvider>()?.mixNeedsConsent == true
+
     /**
      * New releases by [artistNames]: with MusicBrainz on, albums/EPs/singles first released in the
      * last 7 days (30 when the week has fewer than 4), with exact dates. Otherwise this year's

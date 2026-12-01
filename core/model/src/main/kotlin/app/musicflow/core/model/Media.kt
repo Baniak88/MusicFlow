@@ -72,6 +72,8 @@ data class ArtistPage(
     val albums: List<Album>,
     val singles: List<Album>,
     val description: String? = null,
+    /** The page is an artist's (it lists their releases), not a personal or fan channel. */
+    val isArtist: Boolean = true,
 )
 
 /** Anything that can appear in a mixed list such as search results or home shelves. */

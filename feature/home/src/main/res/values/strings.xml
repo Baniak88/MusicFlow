@@ -16,8 +16,8 @@
     <string name="home_favorite_artists">Your favourite artists</string>
     <string name="home_on_repeat">On repeat</string>
     <string name="home_trending">Trending songs</string>
-    <string name="home_discover">Discover new music</string>
-    <string name="home_discover_sub">Artists you have not heard yet</string>
+    <string name="home_discover">Discover</string>
+    <string name="home_discover_sub">Similar artists you have not listened to yet</string>
     <string name="home_artists_you_may_like">Artists for you</string>
     <string name="home_offline">You are offline. Your library and downloaded music are still available.</string>
     <string name="home_online_disabled_title">Online music is turned off</string>
@@ -47,4 +47,7 @@
     <string name="home_new_month">New this month</string>
     <string name="home_new_year">New this year</string>
     <string name="home_new_sub">From artists you listen to</string>
+    <string name="home_mixes_title">Recommendations could match your taste better</string>
+    <string name="home_mixes_body">YouTube shows its song mixes in the EU only after its cookie consent. Without them, suggestions come from plain related videos.</string>
+    <string name="home_mixes_action">Turn on YouTube Music mixes in Settings</string>
 </resources>

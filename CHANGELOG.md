@@ -3,6 +3,20 @@
 All notable changes are documented here. Format: [Keep a Changelog](https://keepachangelog.com),
 versioning: [SemVer](https://semver.org).
 
+## [1.2.3] - 2026-12-01
+
+### Changed
+- **Recommendations stay closer to your taste:**
+  - fan re-uploads are left out of suggestions and autoplay: video file names such as
+    "….mpg", lyric/"tekst" videos, full albums;
+  - VEVO channel names show as the artist ("KombiiVEVO" → "Kombii");
+  - *Artists for you* lists only real artist channels: verified, "Topic", or with a releases
+    tab.
+- **When YouTube refuses its song mixes for lack of cookie consent (EU)**, Home says so in a
+  card that opens Settings. Without the mixes, suggestions come from plain related videos.
+- **"Discover new music" is renamed *Discover*** ("Similar artists you have not listened to
+  yet"), so it is not mistaken for new releases, which are in *New this week*.
+
 ## [1.2.2] - 2026-12-01
 
 ### Fixed

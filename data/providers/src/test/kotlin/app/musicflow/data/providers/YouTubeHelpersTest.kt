@@ -143,4 +143,15 @@ class YouTubeLoudnessTest {
         com.google.common.truth.Truth.assertThat(l.fromPlayerResponse(emptyMap<String, Any>())).isNull()
         com.google.common.truth.Truth.assertThat(l.fromPlayerResponse(mapOf("playerConfig" to mapOf("audioConfig" to mapOf("trackAbsoluteLoudnessLkfs" to Double.NaN))))).isNull()
     }
+
+    @Test fun fanUploadsAndVevoChannels() {
+        val yt = app.musicflow.data.providers.youtube.YouTubeMusicProvider
+        assertThat(yt.isJunkUpload("Życie na czekanie.mpg")).isTrue()
+        assertThat(yt.isJunkUpload("Myslovitz - Z twarzą Marilyn Monroe (Tekst)")).isTrue()
+        assertThat(yt.isJunkUpload("Coma - Leszek Żukowski")).isFalse()
+        assertThat(yt.isJunkUpload("T.Love - Nie nie nie")).isFalse()
+        assertThat(app.musicflow.data.providers.youtube.YouTubeIds.cleanArtistName("KombiiVEVO")).isEqualTo("Kombii")
+        assertThat(app.musicflow.data.providers.youtube.YouTubeIds.cleanArtistName("Coma - Topic")).isEqualTo("Coma")
+        assertThat(app.musicflow.data.providers.youtube.YouTubeIds.cleanArtistName("VEVO")).isEqualTo("VEVO")
+    }
 }

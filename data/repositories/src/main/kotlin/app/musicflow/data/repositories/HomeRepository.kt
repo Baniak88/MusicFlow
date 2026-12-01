@@ -30,6 +30,8 @@ data class OnlineHome(
     /** New albums/EPs/singles of the artists you listen to, for [newReleasesPeriod]. */
     val newReleases: List<Album> = emptyList(),
     val newReleasesPeriod: NewReleases.Period = NewReleases.Period.NONE,
+    /** YouTube refused its mixes for lack of cookie consent: Home suggests the setting. */
+    val mixesNeedConsent: Boolean = false,
     val discover: List<Track> = emptyList(),
     val suggestedArtists: List<Artist> = emptyList(),
     @kotlinx.serialization.Transient val failures: List<Throwable> = emptyList(),
@@ -157,12 +159,13 @@ class HomeRepository @Inject constructor(
             .map { a -> async { kotlinx.coroutines.withTimeoutOrNull(8_000) { runCatching { catalog.artist(a.id) }.getOrNull() } } }
             .awaitAll().filterNotNull()
             // An artist has releases on their page; personal and fan channels have none.
-            .filter { page -> page.artist.artworkUrl != null && (page.albums.isNotEmpty() || page.singles.isNotEmpty()) }
+            .filter { page -> page.isArtist && page.artist.artworkUrl != null && (page.albums.isNotEmpty() || page.singles.isNotEmpty()) }
             .map { it.artist }
             .distinctBy { TextMatching.normalize(it.name) }
             .take(10)
 
         OnlineHome(
+            mixesNeedConsent = catalog.youTubeMixesNeedConsent(),
             builtAt = now,
             quickPicks = quickPicks,
             mixes = mixes,
