@@ -423,7 +423,9 @@ private fun ContinueGrid(tracks: List<Track>, currentId: app.musicflow.core.mode
 /** Pages of three rows (artwork, title, artist, now-playing bars or ⋯), swiped horizontally. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun TrackRowsPager(tracks: List<Track>, currentId: app.musicflow.core.model.MediaId?, isPlaying: Boolean, onPlay: (Int) -> Unit, onMore: (Track) -> Unit) {
+private fun TrackRowsPager(all: List<Track>, currentId: app.musicflow.core.model.MediaId?, isPlaying: Boolean, onPlay: (Int) -> Unit, onMore: (Track) -> Unit) {
+    // Whole pages of three only, so every page looks the same (fewer than three: one page).
+    val tracks = if (all.size >= 3) all.take(all.size / 3 * 3) else all
     val pages = tracks.chunked(3)
     val pager = rememberPagerState { pages.size }
     Column {

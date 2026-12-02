@@ -3,6 +3,21 @@
 All notable changes are documented here. Format: [Keep a Changelog](https://keepachangelog.com),
 versioning: [SemVer](https://semver.org).
 
+## [1.2.5] - 2026-12-02
+
+### Changed
+- **Faster MusicBrainz:**
+  - the one-request-per-second pause now counts from when each request starts, as MusicBrainz
+    asks; before, it counted from the end of the previous answer, adding its whole duration to
+    every request;
+  - answers are kept for 10 minutes, so switching filters (Songs / Albums / Artists) or
+    reopening a page needs no request.
+- **Artist photos for MusicBrainz artists:**
+  - MusicBrainz keeps no images, so search results and artist pages take the photo of the
+    artist with exactly the same name on YouTube Music, when YouTube Music is on;
+  - no other service is contacted.
+- **Quick picks:** every page has three songs, with no shorter last page.
+
 ## [1.2.4] - 2026-12-01
 
 ### Changed

@@ -89,7 +89,7 @@ class SearchViewModelTest {
         provider = PagedProvider()
         val registry = ProviderRegistry(setOf(provider), DiagnosticsLog()).apply { retryPolicy = RetryPolicy.None }
         engine = NoopEngine()
-        vm = SearchViewModel(SearchRepository(registry, db), engine)
+        vm = SearchViewModel(SearchRepository(registry, db, app.musicflow.data.repositories.ArtistPictures(registry)), engine)
     }
 
     @After fun tearDown() { db.close(); Dispatchers.resetMain() }

@@ -197,7 +197,7 @@ class MusicBrainzTest {
             assertThat(f.area).isEqualTo("United Kingdom")
             assertThat(f.genres).containsExactly("alternative rock", "art rock").inOrder()
             assertThat(f.disambiguation).isNull()
-            assertThat(p.factsFor("Radiohead")).isNull() // next response names someone else → no guess
+            assertThat(p.factsFor("Somebody")).isNull() // the answer names someone else → no guess
         }
     }
 }

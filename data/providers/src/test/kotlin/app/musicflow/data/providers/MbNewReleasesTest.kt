@@ -33,4 +33,15 @@ class MbNewReleasesTest {
         }
         Unit
     }
+
+    @Test fun sameRequestIsAnsweredFromMemory() = runBlocking {
+        MockWebServer().use { s ->
+            s.enqueue(MockResponse().setBody("""{"count":0,"artists":[]}"""))
+            val p = MusicBrainzProvider(OkHttpClient(), DiagnosticsLog(), null, "UA", s.url("/ws/2/"), minIntervalMs = 0, clock = { 0L })
+            p.search("maxx", app.musicflow.core.model.SearchFilter.ARTISTS)
+            p.search("maxx", app.musicflow.core.model.SearchFilter.ARTISTS) // e.g. back to the same filter
+            assertThat(s.requestCount).isEqualTo(1)
+        }
+        Unit
+    }
 }

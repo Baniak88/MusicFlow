@@ -159,7 +159,7 @@ class RepositoryTest {
     }
 
     @Test fun searchHistorySuggestionsAndProviderFailure() = runTest {
-        val search = SearchRepository(registry, db)
+        val search = SearchRepository(registry, db, ArtistPictures(registry))
         search.recordQuery("daft punk")
         search.recordQuery("daft punk")
         assertThat(search.history.first()).containsExactly("daft punk")

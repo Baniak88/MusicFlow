@@ -22,6 +22,7 @@ data class SearchSource(val id: String, val name: String)
 class SearchRepository @Inject constructor(
     private val registry: ProviderRegistry,
     private val db: MusicFlowDatabase,
+    private val pictures: ArtistPictures,
 ) {
     var clock: Clock = Clock.System
 
@@ -51,7 +52,9 @@ class SearchRepository @Inject constructor(
             ?: registry.primaryCatalog()
             ?: registry.enabled().filterIsInstance<LocalMusicProvider>().firstOrNull()
             ?: throw ProviderError.NotSupported("No search provider enabled")
-        return registry.call(provider, "search") { it.search!!.search(query, filter, pageToken) }
+        val page = registry.call(provider, "search") { it.search!!.search(query, filter, pageToken) }
+        // Sources without artist photos (MusicBrainz): borrow them from YouTube Music by exact name.
+        return if (provider.id == app.musicflow.data.providers.musicbrainz.MbIds.RECORDING) page.copy(items = pictures.fill(page.items)) else page
     }
 
     private fun linkOwner(query: String) = query.trim().takeIf { it.startsWith("http", ignoreCase = true) || ".com/" in it }?.let { q ->

@@ -72,7 +72,10 @@ class MusicBrainzProvider(
 
     private val json = Json { ignoreUnknownKeys = true; coerceInputValues = true }
     private val gate = Mutex()
-    private var lastRequest = 0L
+    private var lastRequest = Long.MIN_VALUE / 2
+
+    /** Recent answers (10 min): switching search filters or reopening a page costs no request. */
+    private val responses = ResponseCache(maxEntries = 120, ttlMs = 10 * 60 * 1000L)
 
     /** Matches already found this session (MusicBrainz id → provider id), so replays are instant. */
     private val matches: MutableMap<String, MediaId> = Collections.synchronizedMap(LinkedHashMap())
@@ -82,11 +85,16 @@ class MusicBrainzProvider(
             query.forEach { (k, v) -> addQueryParameter(k, v) }
             addQueryParameter("fmt", "json")
         }.build()
-        val text = gate.withLock {
+        val key = url.toString()
+        val text = responses.get(key, clock()) ?: gate.withLock {
+            // Another caller may have fetched it while this one waited.
+            responses.get(key, clock())?.let { return@withLock it }
             var attempt = 0
             while (true) {
+                // One request per second, counted from when each request starts (MusicBrainz's rule).
                 val wait = lastRequest + minIntervalMs - clock()
                 if (wait > 0) delay(wait)
+                lastRequest = clock()
                 var retryAfterMs: Long? = null
                 try {
                     return@withLock withContext(Dispatchers.IO) {
@@ -113,12 +121,10 @@ class MusicBrainzProvider(
                     throw c
                 } catch (t: Throwable) {
                     throw defaultClassify(t)
-                } finally {
-                    lastRequest = clock()
                 }
             }
             @Suppress("UNREACHABLE_CODE") ""
-        }
+        }.also { responses.put(key, it, clock()) }
         return try {
             json.decodeFromString(serializer, text)
         } catch (e: Exception) {
@@ -403,4 +409,16 @@ internal object MbMapper {
         f.genres.take(4).joinToString(", ").ifEmpty { null },
         f.disambiguation,
     ).joinToString(" · ").ifEmpty { null }
+}
+
+/** A small time-limited LRU of response bodies by URL. */
+internal class ResponseCache(private val maxEntries: Int, private val ttlMs: Long) {
+    private val map = object : LinkedHashMap<String, Pair<Long, String>>(16, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Pair<Long, String>>?) = size > maxEntries
+    }
+
+    @Synchronized fun get(key: String, now: Long): String? =
+        map[key]?.takeIf { now - it.first < ttlMs }?.second
+
+    @Synchronized fun put(key: String, value: String, now: Long) { map[key] = now to value }
 }

@@ -19,6 +19,7 @@ import javax.inject.Singleton
 class CatalogRepository @Inject constructor(
     private val registry: ProviderRegistry,
     private val library: LibraryRepository,
+    private val pictures: ArtistPictures,
 ) {
     suspend fun collection(id: MediaId, pageToken: String? = null): CollectionPage = registry.callFor(id, "collection") { p ->
         (p.playlists?.playlist(id, pageToken) ?: p.metadata?.album(id, pageToken) ?: throw ProviderError.NotSupported())
@@ -26,7 +27,7 @@ class CatalogRepository @Inject constructor(
 
     suspend fun artist(id: MediaId): ArtistPage = registry.callFor(id, "artist") { p ->
         p.metadata?.artist(id) ?: throw ProviderError.NotSupported()
-    }
+    }.let { page -> if (page.artist.artworkUrl == null) page.copy(artist = pictures.fill(page.artist)) else page }
 
     suspend fun related(seed: MediaId, limit: Int = 25): List<Track> = registry.callFor(seed, "related") { p ->
         p.recommendations?.related(seed, limit) ?: emptyList()
