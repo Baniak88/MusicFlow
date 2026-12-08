@@ -27,11 +27,17 @@ enum class LibrarySection { FAVORITES, RECENT, MOST_PLAYED, HISTORY, LOCAL, DOWN
 
 /** Opens the contextual track menu (play next, add to playlist, go to artist…). */
 fun interface TrackMenu {
-    fun open(track: Track)
+    /** Opens the menu for [track]; [extra] adds a list-specific action (e.g. "Remove from playlist"). */
+    fun open(track: Track, extra: TrackMenuAction?)
+
+    fun open(track: Track) = open(track, null)
 }
 
+/** An action that belongs to the list the menu was opened from, shown at the end of the menu. */
+data class TrackMenuAction(val label: String, val onClick: () -> Unit)
+
 val LocalNavigator = staticCompositionLocalOf<AppNavigator> { error("AppNavigator not provided") }
-val LocalTrackMenu = staticCompositionLocalOf { TrackMenu { } }
+val LocalTrackMenu = staticCompositionLocalOf { TrackMenu { _, _ -> } }
 
 /** Emits when the user taps the bottom-bar tab they are already on, at its root: scroll to the top. */
 val LocalScrollToTop = staticCompositionLocalOf<kotlinx.coroutines.flow.Flow<Unit>> { kotlinx.coroutines.flow.emptyFlow() }

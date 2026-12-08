@@ -101,6 +101,16 @@ class PlaylistRepository @Inject constructor(
         dao.rewriteOrder(id, dao.rawEntries(id).map { it.entryId }, clock.now())
     }
 
+    /** Puts [track] back at [position] (Undo after removing it). */
+    suspend fun restore(id: Long, track: Track, position: Int) = db.transaction {
+        add(id, listOf(track), allowDuplicates = true)
+        val order = dao.rawEntries(id).map { it.entryId }.toMutableList()
+        if (order.isEmpty()) return@transaction
+        val added = order.removeAt(order.lastIndex)
+        order.add(position.coerceIn(0, order.size), added)
+        dao.rewriteOrder(id, order, clock.now())
+    }
+
     suspend fun move(id: Long, from: Int, to: Int) = db.transaction {
         val order = dao.rawEntries(id).map { it.entryId }.toMutableList()
         if (from !in order.indices || to !in order.indices) return@transaction

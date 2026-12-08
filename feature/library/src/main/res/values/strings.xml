@@ -111,4 +111,7 @@
     <string name="lib_retry">Retry</string>
     <string name="lib_download_wifi">Waiting for Wi-Fi – tap to cancel</string>
     <string name="lib_downloads_empty_title">Nothing downloaded yet</string>
+    <string name="lib_remove_from_playlist">Remove from playlist</string>
+    <string name="lib_removed_from_playlist">Removed: %1$s</string>
+    <string name="lib_undo">Undo</string>
 </resources>

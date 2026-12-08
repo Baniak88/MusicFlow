@@ -119,4 +119,7 @@
     <string name="lib_retry">Ponów</string>
     <string name="lib_download_wifi">Czeka na Wi-Fi – dotknij, aby anulować</string>
     <string name="lib_downloads_empty_title">Nic jeszcze nie pobrano</string>
+    <string name="lib_remove_from_playlist">Usuń z playlisty</string>
+    <string name="lib_removed_from_playlist">Usunięto: %1$s</string>
+    <string name="lib_undo">Cofnij</string>
 </resources>

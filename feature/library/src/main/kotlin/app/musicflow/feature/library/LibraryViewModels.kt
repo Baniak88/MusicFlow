@@ -48,6 +48,8 @@ sealed interface LibraryEvent {
     data class OpenPlaylist(val id: Long) : LibraryEvent
     /** Confirmation for "Play next" ([next]) / "Add to queue". */
     data class Queued(val title: String, val next: Boolean) : LibraryEvent
+    /** A song was removed from a playlist; [undo] puts it back where it was. */
+    data class Removed(val title: String, val undo: () -> Unit) : LibraryEvent
     /** [count] tracks were added to the downloads ("Library → Downloaded" shows progress). */
     data class Downloading(val count: Int) : LibraryEvent
 }
@@ -130,7 +132,11 @@ class UserPlaylistViewModel @Inject constructor(
         dragging = false
     }
 
-    fun remove(entry: PlaylistEntry) = viewModelScope.launch { repo.remove(id, entry.entryId) }
+    fun remove(entry: PlaylistEntry) = viewModelScope.launch {
+        val position = entries.value.indexOfFirst { it.entryId == entry.entryId }
+        repo.remove(id, entry.entryId)
+        _events.emit(LibraryEvent.Removed(entry.track.title) { viewModelScope.launch { repo.restore(id, entry.track, position) } })
+    }
     fun rename(name: String) = viewModelScope.launch { repo.rename(id, name) }
     fun delete() = viewModelScope.launch { repo.delete(id) }
     fun play(index: Int = 0, shuffle: Boolean = false) = playback.play(entries.value.map { it.track }, index, shuffle, playlist.value?.name)

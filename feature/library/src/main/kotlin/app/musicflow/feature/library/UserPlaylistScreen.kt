@@ -12,7 +12,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.DragHandle
 import androidx.compose.material.icons.rounded.MoreVert
-import androidx.compose.material.icons.rounded.RemoveCircleOutline
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -47,6 +46,7 @@ fun UserPlaylistScreen(contentPadding: PaddingValues, vm: UserPlaylistViewModel 
     var rename by rememberSaveable { mutableStateOf(false) }
     var delete by rememberSaveable { mutableStateOf(false) }
     val exporter = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("audio/x-mpegurl")) { uri -> uri?.let(vm::export) }
+    val removeLabel = stringResource(R.string.lib_remove_from_playlist)
     LibraryEventsEffect(vm.events)
 
     val listState = rememberLazyListState()
@@ -88,9 +88,9 @@ fun UserPlaylistScreen(contentPadding: PaddingValues, vm: UserPlaylistViewModel 
                     TrackRow(
                         entry.track,
                         onClick = { vm.play(entries.indexOf(entry)) },
-                        onMore = { menu.open(entry.track) },
+                        // Removing is in the ⋯ menu (with Undo), not a button in the row, so it is never accidental.
+                        onMore = { menu.open(entry.track, app.musicflow.core.designsystem.navigation.TrackMenuAction(removeLabel) { vm.remove(entry) }) },
                         trailing = {
-                            IconButton(onClick = { vm.remove(entry) }) { Icon(Icons.Rounded.RemoveCircleOutline, stringResource(R.string.lib_remove)) }
                             IconButton(onClick = {}, modifier = Modifier.draggableHandle(onDragStopped = { vm.commitOrder() })) {
                                 Icon(Icons.Rounded.DragHandle, stringResource(R.string.lib_reorder))
                             }

@@ -144,6 +144,11 @@ fun LibraryEventsEffect(events: Flow<LibraryEvent>, onOpenPlaylist: (Long) -> Un
                 LibraryEvent.Exported -> resources.getString(R.string.lib_exported)
                 is LibraryEvent.Queued -> resources.getString(if (e.next) R.string.lib_queued_next else R.string.lib_queued, e.title)
                 is LibraryEvent.OpenPlaylist -> { onOpenPlaylist(e.id); null }
+                is LibraryEvent.Removed -> {
+                    val r = host.showSnackbar(resources.getString(R.string.lib_removed_from_playlist, e.title), actionLabel = resources.getString(R.string.lib_undo), duration = androidx.compose.material3.SnackbarDuration.Long)
+                    if (r == androidx.compose.material3.SnackbarResult.ActionPerformed) e.undo()
+                    null
+                }
                 is LibraryEvent.Downloading -> if (e.count == 0) resources.getString(R.string.lib_download_nothing)
                     else resources.getQuantityString(R.plurals.lib_downloading, e.count, e.count)
             }

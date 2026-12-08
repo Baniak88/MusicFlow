@@ -110,4 +110,22 @@ class TrackActionsTest {
         runtime.reportSkipped("Some Song", app.musicflow.core.model.ProviderError.Restricted(app.musicflow.core.model.ProviderError.Restricted.Reason.AGE))
         waitText("Skipped “Some Song”: This content is age-restricted and requires signing in, which MusicFlow does not support.")
     }
+
+    @Config(qualifiers = "w393dp-h852dp-xhdpi")
+    @Test fun removingFromAPlaylistIsInTheMenuAndCanBeUndone() {
+        val id = runBlocking { playlists.create("Mix").also { playlists.add(it, tracks) } }
+        compose.onNodeWithTag("tab_library").performClick()
+        waitText("Mix")
+        compose.onAllNodesWithText("Mix")[0].performClick()
+        waitText("Song 2")
+        // No remove button in the rows any more.
+        assertEquals(0, compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("Remove from playlist")).fetchSemanticsNodes().size)
+        compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("More options"))[1].performClick()
+        waitText("Remove from playlist")
+        compose.onAllNodesWithText("Remove from playlist")[0].performClick()
+        waitText("Removed: Song 2")
+        compose.waitUntil(5_000) { runBlocking { playlists.entries(id).first() }.map { it.track.title } == listOf("Song 1", "Song 3") }
+        compose.onAllNodesWithText("Undo")[0].performClick()
+        compose.waitUntil(5_000) { runBlocking { playlists.entries(id).first() }.map { it.track.title } == listOf("Song 1", "Song 2", "Song 3") }
+    }
 }

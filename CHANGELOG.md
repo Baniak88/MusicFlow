@@ -3,6 +3,13 @@
 All notable changes are documented here. Format: [Keep a Changelog](https://keepachangelog.com),
 versioning: [SemVer](https://semver.org).
 
+## [1.2.6] - 2026-12-08
+
+### Changed
+- **Removing a song from a playlist is in its ⋯ menu** ("Remove from playlist", at the end), no
+  longer a button in every row that was easy to tap by mistake. A message with **Undo** puts the
+  song back at the same place. Reordering by the drag handle stays.
+
 ## [1.2.5] - 2026-12-02
 
 ### Changed

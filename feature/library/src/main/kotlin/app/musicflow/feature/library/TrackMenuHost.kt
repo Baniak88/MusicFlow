@@ -34,6 +34,7 @@ import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Radio
+import androidx.compose.material.icons.rounded.RemoveCircleOutline
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -72,7 +73,8 @@ import app.musicflow.data.repositories.UserPlaylist
 fun TrackMenuHost(content: @Composable () -> Unit) {
     var track by remember { mutableStateOf<Track?>(null) }
     var addTo by remember { mutableStateOf<Track?>(null) }
-    val menu = remember { TrackMenu { track = it } }
+    var extra by remember { mutableStateOf<app.musicflow.core.designsystem.navigation.TrackMenuAction?>(null) }
+    val menu = remember { TrackMenu { t, e -> extra = e; track = t } }
     val vm: TrackMenuViewModel = hiltViewModel()
     LibraryEventsEffect(vm.events)
 
@@ -115,6 +117,11 @@ fun TrackMenuHost(content: @Composable () -> Unit) {
                     }
                     t.album?.id?.let { MediaId.parseOrNull(it) }?.let { albumId ->
                         Action(Icons.Rounded.Album, stringResource(R.string.lib_go_to_album)) { track = null; nav.openCollection(albumId) }
+                    }
+                    // List-specific, deliberate actions (e.g. remove from this playlist) come last.
+                    extra?.let { x ->
+                        HorizontalDivider(Modifier.padding(vertical = 4.dp))
+                        Action(Icons.Rounded.RemoveCircleOutline, x.label) { track = null; x.onClick() }
                     }
                 }
             }
