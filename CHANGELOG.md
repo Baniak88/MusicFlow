@@ -3,7 +3,7 @@
 All notable changes are documented here. Format: [Keep a Changelog](https://keepachangelog.com),
 versioning: [SemVer](https://semver.org).
 
-## Unreleased
+## [1.7.0] - 2026-12-16
 
 ### Android
 - Search a playlist by title or artist and sort by title, artist, play count or date added. Switch back to

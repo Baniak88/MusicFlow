@@ -3,7 +3,14 @@
 Zainstaluj plik `MusicFlow-<wersja>.apk` na obecną wersję albo zaktualizuj w aplikacji
 (Ustawienia → Aktualizacje). Biblioteka, playlisty, pobrane utwory i ustawienia zostają.
 
-**Co jest w środku:**
+### Nowości w wersji 1.7.0
+
+- Przytrzymaj utwór na playliście, żeby zaznaczyć kilka pozycji. Możesz też wyszukać utwory, posortować listę, zaznaczyć duplikaty i cofnąć do 10 usunięć.
+- W menu playlisty włącz automatyczne pobieranie nowych utworów. W sekcji Pobrane ustawisz limit miejsca i ponowisz nieudane pobrania.
+- W historii znajdziesz podsumowania tygodnia i roku oraz zapowiedzi radiowe z bieżącej sesji.
+- Odtwarzacz pokazuje źródło muzyki. W menu utworu możesz wyszukać inną wersję i wybrać preferowane źródło zastępcze.
+
+### Funkcje MusicFlow
 - Źródła: YouTube Music, SoundCloud, Audius, radio (Radio Browser, Open FM, RMF ON, ESKA),
   MusicBrainz, muzyka z telefonu.
 - Pobieranie do słuchania offline: ⋯ → Pobierz przy utworze albo przycisk ⬇ na albumie,
