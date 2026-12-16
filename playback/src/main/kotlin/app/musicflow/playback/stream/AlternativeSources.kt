@@ -12,6 +12,7 @@ import app.musicflow.data.providers.local.LocalMusicProvider
 import app.musicflow.data.providers.registry.ProviderRegistry
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.flow.first
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -29,6 +30,7 @@ class AlternativeSources @Inject constructor(
     private val registry: ProviderRegistry,
     private val local: LocalMusicProvider,
     private val diagnostics: DiagnosticsLog,
+    private val settings: app.musicflow.data.repositories.SettingsRepository,
 ) {
     /**
      * @param singleFile only sources whose audio is one file (downloads cannot save HLS segments);
@@ -55,7 +57,8 @@ class AlternativeSources @Inject constructor(
             if (!singleFile) add(ProviderIds.SOUNDCLOUD) // HLS only
             add(ProviderIds.AUDIUS)
         }
-        for (sourceId in sources) {
+        val preferred = settings.fallbackFor(track.id.value).first()
+        for (sourceId in sources.sortedByDescending { it == preferred }) {
             if (!registry.isEnabled(sourceId)) continue
             if (sourceId == track.id.providerId && sourceId != ProviderIds.YOUTUBE_MUSIC) continue
             val source = registry.byId(sourceId) ?: continue

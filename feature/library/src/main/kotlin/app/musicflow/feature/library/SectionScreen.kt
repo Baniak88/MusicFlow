@@ -1,6 +1,11 @@
 package app.musicflow.feature.library
 
 import android.os.Build
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.Row
+import androidx.compose.material3.FilterChip
+import app.musicflow.data.repositories.MixPeriod
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
@@ -61,6 +66,10 @@ fun LibrarySectionScreen(contentPadding: PaddingValues, vm: LibrarySectionViewMo
     val nav = LocalNavigator.current
     val menu = LocalTrackMenu.current
     val content by vm.content.collectAsStateWithLifecycle()
+    val period by vm.period.collectAsStateWithLifecycle()
+    val mix by vm.mix.collectAsStateWithLifecycle()
+    val radio by vm.radioHistory.collectAsStateWithLifecycle()
+    var showRadio by rememberSaveable { mutableStateOf(false) }
     val title = sectionTitle(vm.section)
     var confirmClear by rememberSaveable { mutableStateOf(false) }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { vm.refresh() }
@@ -72,6 +81,45 @@ fun LibrarySectionScreen(contentPadding: PaddingValues, vm: LibrarySectionViewMo
                 if (vm.section == LibrarySection.DOWNLOADS && (content as? SectionContent.Downloads)?.tracks?.isNotEmpty() == true) {
                     IconButton(onClick = { confirmClear = true }) { Icon(Icons.Rounded.DeleteSweep, stringResource(R.string.lib_downloads_delete_all)) }
                 }
+            }
+        }
+        if (vm.section == LibrarySection.HISTORY) {
+            item {
+                Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp)) {
+                    FilterChip(!showRadio && period == null, { showRadio = false; vm.period.value = null },
+                        { Text(title) }, Modifier.padding(end = 6.dp))
+                    FilterChip(showRadio, { showRadio = true; vm.period.value = null },
+                        { Text(stringResource(R.string.lib_radio_session)) }, Modifier.padding(end = 6.dp))
+                    MixPeriod.entries.forEach { option ->
+                        FilterChip(period == option, { showRadio = false; vm.period.value = option },
+                            { Text(stringResource(option.label())) }, Modifier.padding(end = 6.dp))
+                    }
+                }
+            }
+            if (showRadio) {
+                item { Text(stringResource(R.string.lib_radio_hint), Modifier.padding(16.dp)) }
+                items(radio) { query -> TextButton(onClick = { nav.openSearch(query) }) { Text(query) } }
+                return@LazyColumn
+            }
+            if (period != null) {
+                val current = mix
+                if (current == null) item { SkeletonTrackRows() }
+                else if (current.tracks.isEmpty()) item { MessageState(stringResource(R.string.lib_section_empty)) }
+                else {
+                    item {
+                        Column(Modifier.padding(horizontal = 16.dp)) {
+                            Text(stringResource(R.string.lib_stats, current.plays, current.minutes))
+                            Row {
+                                TextButton(onClick = { vm.play(current.tracks, 0, source = title) }) { Text(stringResource(R.string.lib_play)) }
+                                TextButton(onClick = { vm.play(current.tracks, 0, true, title) }) { Text(stringResource(R.string.lib_shuffle)) }
+                            }
+                        }
+                    }
+                    itemsIndexed(current.tracks, key = { _, t -> t.id.value }) { i, t ->
+                        TrackRow(t, onClick = { vm.play(current.tracks, i, source = title) }, onMore = { menu.open(t) }, leadingIndex = i + 1)
+                    }
+                }
+                return@LazyColumn
             }
         }
         when (val c = content) {
@@ -108,6 +156,17 @@ fun LibrarySectionScreen(contentPadding: PaddingValues, vm: LibrarySectionViewMo
                 }
             }
             is SectionContent.Downloads -> {
+                item {
+                    val limit by vm.downloadLimit.collectAsStateWithLifecycle()
+                    Text(stringResource(R.string.lib_limit), Modifier.padding(horizontal = 16.dp))
+                    Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
+                        listOf(0, 1, 5, 10, 20).forEach { gib ->
+                            FilterChip(limit == gib, { vm.setDownloadLimit(gib) }, {
+                                Text(if (gib == 0) stringResource(R.string.lib_unlimited) else stringResource(R.string.lib_gib, gib))
+                            }, Modifier.padding(end = 6.dp))
+                        }
+                    }
+                }
                 if (c.tracks.isEmpty() && c.pending.isEmpty()) item { MessageState(stringResource(R.string.lib_downloads_empty_title), body = stringResource(R.string.lib_downloads_empty), icon = Icons.Rounded.Download) }
                 if (c.tracks.isNotEmpty()) item {
                     Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
@@ -122,6 +181,12 @@ fun LibrarySectionScreen(contentPadding: PaddingValues, vm: LibrarySectionViewMo
                         }
                     }
                 }
+                val failed = c.pending.filter { it.second is app.musicflow.playback.download.DownloadProgress.Failed }
+                if (failed.size > 1) item {
+                    TextButton(onClick = { vm.retryFailed(failed.map { it.first }) }) {
+                        Text(stringResource(R.string.lib_retry_all, failed.size))
+                    }
+                }
                 items(c.pending, key = { "p" + it.first.id.value }) { (t, p) ->
                     TrackRow(t, onClick = {}, trailing = {
                         when (p) {
@@ -134,7 +199,7 @@ fun LibrarySectionScreen(contentPadding: PaddingValues, vm: LibrarySectionViewMo
                         IconButton(onClick = { vm.cancelDownload(t) }) { Icon(Icons.Rounded.Close, stringResource(R.string.lib_cancel)) }
                     })
                     (p as? app.musicflow.playback.download.DownloadProgress.Failed)?.let { f ->
-                        Text(stringResource(R.string.lib_download_failed, errorMessage(f.error)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(start = 78.dp, end = 16.dp, bottom = 6.dp))
+                        Text(stringResource(R.string.lib_download_failed, if (f.error.cause is app.musicflow.playback.download.DownloadQuotaExceeded) stringResource(R.string.lib_limit_reached) else errorMessage(f.error)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(start = 78.dp, end = 16.dp, bottom = 6.dp))
                     }
                 }
                 itemsIndexed(c.tracks, key = { _, t -> t.id.value }) { i, t ->
@@ -159,3 +224,10 @@ fun LibrarySectionScreen(contentPadding: PaddingValues, vm: LibrarySectionViewMo
 
 @Suppress("unused")
 private val isTiramisu = Build.VERSION.SDK_INT >= 33
+
+private fun MixPeriod.label() = when (this) {
+    MixPeriod.WEEK -> R.string.lib_week
+    MixPeriod.YEAR -> R.string.lib_year
+    MixPeriod.REDISCOVER -> R.string.lib_rediscover
+    MixPeriod.DISCOVERIES -> R.string.lib_discoveries
+}

@@ -105,6 +105,7 @@ class TrackDownloads internal constructor(
     private val awaitNetwork: suspend (onWait: () -> Unit) -> Unit = { },
     /** Called when there is work to do: keeps the app alive in the background (download service). */
     private val onWork: () -> Unit = { },
+    private val limitBytes: suspend () -> Long = { 0L },
 ) {
     @Inject constructor(
         @ApplicationContext context: Context,
@@ -133,6 +134,7 @@ class TrackDownloads internal constructor(
             }
         },
         onWork = { DownloadService.start(context) },
+        limitBytes = { settings.downloadLimitGiB.first() * 1_073_741_824L },
     )
 
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = false }
@@ -225,7 +227,11 @@ class TrackDownloads internal constructor(
                         cancelled = null
                         diagnostics.i("download", "Cancelled ${next.id}")
                     } else {
-                        val error = e as? ProviderError ?: defaultClassify(e)
+                        val error = when (e) {
+                            is DownloadQuotaExceeded -> ProviderError.Unknown("Download limit", e)
+                            is ProviderError -> e
+                            else -> defaultClassify(e)
+                        }
                         diagnostics.w("download", "Failed ${next.id}: ${error.message}")
                         _state.update { it.copy(pending = it.pending + (next.id.value to DownloadProgress.Failed(error))) }
                     }
@@ -237,6 +243,9 @@ class TrackDownloads internal constructor(
     private suspend fun downloadOne(track: Track) {
         val id = track.id
         _state.update { it.copy(pending = it.pending + (id.value to DownloadProgress.Running(null))) }
+        val limit = limitBytes()
+        val remaining = if (limit == 0L) Long.MAX_VALUE else limit - state.value.usedBytes
+        if (remaining <= 0) throw DownloadQuotaExceeded()
         val q = quality()
         val stream = try {
             resolve(id, q).also { if (it.isLive || it.isHls) throw ProviderError.NotSupported("This track is streamed in segments and cannot be saved") }
@@ -253,6 +262,7 @@ class TrackDownloads internal constructor(
         try {
             val spec = PlaybackDataSources.resolvedSpec(DataSpec(Uri.parse(stream.url)), stream)
             val length = source.open(spec).takeIf { it != C.LENGTH_UNSET.toLong() } ?: stream.contentLength
+            if (length != null && length > remaining) throw DownloadQuotaExceeded()
             part.outputStream().buffered(256 * 1024).use { out ->
                 val buf = ByteArray(64 * 1024)
                 var lastReport = 0L
@@ -261,6 +271,7 @@ class TrackDownloads internal constructor(
                     kotlin.coroutines.coroutineContext.ensureActive()
                     val n = source.read(buf, 0, buf.size)
                     if (n == C.RESULT_END_OF_INPUT) break
+                    if (written + n > remaining) throw DownloadQuotaExceeded()
                     out.write(buf, 0, n)
                     written += n
                     if (written - lastReport > 256 * 1024) {
@@ -364,3 +375,5 @@ class TrackDownloads internal constructor(
         )
     }
 }
+
+class DownloadQuotaExceeded : Exception()

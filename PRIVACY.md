@@ -9,6 +9,8 @@ no account and no server of its own.**
 |---|---|---|---|
 | Liked songs, saved albums, favourite artists, playlists | Room database | Your library | Library / backup restore |
 | Listening history (track, time, listened ms, completed/skipped) | Room | History, "most played", on-device recommendations | Settings → Delete listening history; or turn off *Save listening history* |
+| Up to 100 recent radio announcements while listening history is enabled | Memory only | Tap a title to search enabled providers | Delete listening history or exit the process |
+| Preferred fallback provider per online track and automatic download choices per playlist | DataStore | Order fallback searches and queue new additions | Choose Automatic or turn off automatic downloads in the corresponding menu |
 | Search history | Room | Suggestions | Settings → Delete search history, or per entry |
 | Playback queue & position | Room + SharedPreferences | Resume where you left off | Clearing the queue |
 | Last Home page (recommended songs, mixes, albums; titles and links only) | App files dir (`home_cache.json`) | Instant start | Replaced on every refresh; Clearing app data |

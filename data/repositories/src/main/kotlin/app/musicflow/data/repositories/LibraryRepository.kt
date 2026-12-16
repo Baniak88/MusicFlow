@@ -19,6 +19,9 @@ import javax.inject.Singleton
 
 data class HistoryEntry(val eventId: Long, val playedAt: Long, val track: Track)
 
+data class ListeningMix(val tracks: List<Track>, val plays: Int, val minutes: Long)
+enum class MixPeriod { WEEK, YEAR, REDISCOVER, DISCOVERIES }
+
 /** User-owned library data. Everything here is local and works offline. */
 @Singleton
 class LibraryRepository @Inject constructor(
@@ -89,7 +92,36 @@ class LibraryRepository @Inject constructor(
         db.history().insert(PlayEventEntity(0, track.id.value, startedAt, listenedMs, duration, completed, skipped))
     }
 
-    suspend fun clearHistory() = db.history().clearHistory()
+    // Radio announcements are not playable IDs. Keep only this process's last 100 in memory.
+    private val announcements = kotlinx.coroutines.flow.MutableStateFlow<List<String>>(emptyList())
+    val radioHistory: kotlinx.coroutines.flow.StateFlow<List<String>> = announcements
+
+    fun announce(query: String) {
+        val recent = announcements.value
+        if (query.isNotBlank() && query != recent.firstOrNull()) {
+            announcements.value = listOf(query) + recent.take(99)
+        }
+    }
+
+    fun mix(period: MixPeriod): Flow<ListeningMix> {
+        val now = clock.now()
+        val day = 86_400_000L
+        val since = when (period) {
+            MixPeriod.WEEK -> now - 7 * day
+            MixPeriod.YEAR -> java.time.Instant.ofEpochMilli(now).atZone(java.time.ZoneId.systemDefault())
+                .withDayOfYear(1).toLocalDate().atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+            else -> 0L
+        }
+        val before = if (period == MixPeriod.REDISCOVER) now - 30 * day else Long.MAX_VALUE
+        return db.history().ranking(since, before, period == MixPeriod.DISCOVERIES).map { rows ->
+            ListeningMix(rows.take(100).map { it.track.toModel() }, rows.sumOf { it.plays }, rows.sumOf { it.listeningMs } / 60_000)
+        }
+    }
+
+    suspend fun clearHistory() {
+        announcements.value = emptyList()
+        db.history().clearHistory()
+    }
 
     suspend fun saveQueue(ids: List<Track>) = db.transaction {
         rememberAll(ids)

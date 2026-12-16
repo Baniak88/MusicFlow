@@ -24,8 +24,25 @@ data class ArtistStats(val artistKey: String, val artistName: String, val plays:
 
 data class HistoryRow(val eventId: Long, val startedAt: Long, @androidx.room.Embedded val track: TrackEntity)
 
+data class RankedTrack(
+    @androidx.room.Embedded val track: TrackEntity,
+    val plays: Int,
+    val listeningMs: Long,
+)
+
 @Dao
 interface HistoryDao {
+    @Query(
+        """SELECT t.*, h.plays, h.listeningMs FROM tracks t JOIN (
+            SELECT trackId, COUNT(*) AS plays, SUM(listenedMs) AS listeningMs,
+                   MIN(startedAt) AS firstAt, MAX(startedAt) AS lastAt
+            FROM play_events WHERE skipped = 0 AND startedAt >= :since GROUP BY trackId
+        ) h ON t.id = h.trackId WHERE h.lastAt < :before
+        ORDER BY CASE WHEN :discoveries THEN h.firstAt ELSE h.plays END DESC, h.lastAt DESC, t.id""",
+    )
+    fun ranking(since: Long, before: Long, discoveries: Boolean): Flow<List<RankedTrack>>
+
+
     @Insert suspend fun insert(e: PlayEventEntity): Long
 
     @Query(

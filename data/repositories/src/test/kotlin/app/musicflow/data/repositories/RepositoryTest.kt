@@ -89,6 +89,29 @@ class RepositoryTest {
 
     @After fun tearDown() = db.close()
 
+    @Test fun batchUndoPreservesDuplicatesTimestampsAndLaterAdditions() = runTest {
+        val id = playlists.create("Mix")
+        playlists.add(id, listOf(fake.track(1), fake.track(2), fake.track(1)), allowDuplicates = true)
+        val before = playlists.entries(id).first()
+        val undo = checkNotNull(playlists.removeGroup(id, setOf(before.first().entryId, before.last().entryId)))
+        assertThat(playlists.entries(id).first().single().track.id).isEqualTo(fake.track(2).id)
+        playlists.add(id, listOf(fake.track(3)))
+        playlists.reorder(id, before.map { it.entryId })
+        undo()
+        val after = playlists.entries(id).first()
+        assertThat(after.take(3)).isEqualTo(before)
+        assertThat(after.last().track.id).isEqualTo(fake.track(3).id)
+    }
+
+    @Test fun radioHistoryIsBoundedAndCleared() = runTest {
+        repeat(120) { library.announce("Song $it") }
+        library.announce("Song 119")
+        assertThat(library.radioHistory.value.size).isEqualTo(100)
+        assertThat(library.radioHistory.value[1]).isEqualTo("Song 118")
+        library.clearHistory()
+        assertThat(library.radioHistory.value).isEmpty()
+    }
+
     @Test fun playlistCrudAndDuplicateDetection() = runTest {
         val id = playlists.create("  Road trip ")
         assertThat(playlists.playlists.first().single().name).isEqualTo("Road trip")

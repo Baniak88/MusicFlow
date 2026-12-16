@@ -27,4 +27,13 @@ class TextMatchingTest {
         assertThat(TextMatching.isReliableMatch("Strobe", "deadmau5", null, "Ghosts n Stuff", "deadmau5", null)).isFalse()
         assertThat(TextMatching.isReliableMatch("Strobe", "deadmau5", null, "Strobe", "Tiesto", null)).isFalse()
     }
+
+    @Test fun fallbackRejectsOtherRecordingsAndPartialArtistNames() {
+        val song = "A Long Song Title That Can Hide A Small Difference"
+        for (version in listOf("Live", "Remix", "Official Acoustic", "Radio Edit", "Cover")) {
+            assertThat(TextMatching.isReliableMatch(song, "AB", null, "$song ($version)", "AB", null)).isFalse()
+        }
+        assertThat(TextMatching.isReliableMatch(song, "Ann", null, song, "Joanne", null)).isFalse()
+        assertThat(TextMatching.isReliableMatch("---", "AB", null, "...", "AB", null)).isFalse()
+    }
 }

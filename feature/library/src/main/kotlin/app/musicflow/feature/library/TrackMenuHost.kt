@@ -33,6 +33,7 @@ import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Radio
 import androidx.compose.material.icons.rounded.RemoveCircleOutline
 import androidx.compose.material.icons.rounded.SkipNext
@@ -52,6 +53,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
@@ -72,6 +75,7 @@ import app.musicflow.data.repositories.UserPlaylist
 @Composable
 fun TrackMenuHost(content: @Composable () -> Unit) {
     var track by remember { mutableStateOf<Track?>(null) }
+    var fallback by remember { mutableStateOf<Track?>(null) }
     var addTo by remember { mutableStateOf<Track?>(null) }
     var extra by remember { mutableStateOf<app.musicflow.core.designsystem.navigation.TrackMenuAction?>(null) }
     val menu = remember { TrackMenu { t, e -> extra = e; track = t } }
@@ -86,7 +90,7 @@ fun TrackMenuHost(content: @Composable () -> Unit) {
             val dl by vm.download.collectAsStateWithLifecycle()
             val nav = LocalNavigator.current
             ModalBottomSheet(onDismissRequest = { track = null }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-                Column(Modifier.navigationBarsPadding().padding(bottom = 12.dp)) {
+                Column(Modifier.navigationBarsPadding().verticalScroll(rememberScrollState()).padding(bottom = 12.dp)) {
                     Row(Modifier.padding(horizontal = 20.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                         Artwork(t.artworkUrl, Modifier.size(52.dp))
                         Spacer(Modifier.width(14.dp))
@@ -98,6 +102,10 @@ fun TrackMenuHost(content: @Composable () -> Unit) {
                     HorizontalDivider(Modifier.padding(vertical = 8.dp))
                     Action(Icons.Rounded.SkipNext, stringResource(R.string.lib_play_next)) { vm.playNext(t); track = null }
                     Action(Icons.AutoMirrored.Rounded.QueueMusic, stringResource(R.string.lib_add_to_queue)) { vm.addToQueue(t); track = null }
+                    Action(Icons.Rounded.Search, stringResource(R.string.lib_versions)) {
+                        track = null
+                        nav.openSearch(listOfNotNull(t.primaryArtist, t.title).joinToString(" "))
+                    }
                     Action(Icons.Rounded.Radio, stringResource(R.string.lib_start_radio)) { vm.startRadio(t); track = null }
                     Action(if (fav) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, stringResource(if (fav) R.string.lib_remove_favorite else R.string.lib_add_favorite)) { vm.toggleFavorite(t) }
                     Action(Icons.AutoMirrored.Rounded.PlaylistAdd, stringResource(R.string.lib_add_to_playlist)) { addTo = t; track = null }
@@ -118,6 +126,12 @@ fun TrackMenuHost(content: @Composable () -> Unit) {
                     t.album?.id?.let { MediaId.parseOrNull(it) }?.let { albumId ->
                         Action(Icons.Rounded.Album, stringResource(R.string.lib_go_to_album)) { track = null; nav.openCollection(albumId) }
                     }
+                    if (t.id.providerId in listOf("yt", "sc", "au", "mbr")) {
+                        Action(Icons.Rounded.Radio, stringResource(R.string.lib_fallback)) {
+                            fallback = t
+                            track = null
+                        }
+                    }
                     // List-specific, deliberate actions (e.g. remove from this playlist) come last.
                     extra?.let { x ->
                         HorizontalDivider(Modifier.padding(vertical = 4.dp))
@@ -125,6 +139,26 @@ fun TrackMenuHost(content: @Composable () -> Unit) {
                     }
                 }
             }
+        }
+        fallback?.let { t ->
+            val selected by remember(t.id) { vm.preferredSource(t) }.collectAsStateWithLifecycle(null)
+            AlertDialog(
+                onDismissRequest = { fallback = null },
+                title = { Text(stringResource(R.string.lib_fallback)) },
+                text = {
+                    Column {
+                        Text(stringResource(R.string.lib_fallback_help))
+                        val options = listOf(null to stringResource(R.string.lib_auto), "yt" to "YouTube Music",
+                            "sc" to "SoundCloud", "au" to "Audius")
+                        options.filter { it.first != t.id.providerId || it.first == "yt" }.forEach { (id, name) ->
+                            TextButton(onClick = { vm.prefer(t, id); fallback = null }) {
+                                Text(if (selected == id) "✓ $name" else name)
+                            }
+                        }
+                    }
+                },
+                confirmButton = { TextButton(onClick = { fallback = null }) { Text(stringResource(R.string.lib_cancel)) } },
+            )
         }
         addTo?.let { t -> AddToPlaylistDialog(t, vm, onDismiss = { addTo = null }) }
     }

@@ -26,6 +26,31 @@ private val Context.settingsStore: DataStore<Preferences> by preferencesDataStor
 class SettingsRepository internal constructor(private val store: DataStore<Preferences>) {
     @Inject constructor(@ApplicationContext context: Context) : this(context.settingsStore)
 
+    private fun fallbackKey(id: String) = stringPreferencesKey("fallback_$id")
+    fun fallbackFor(id: String) = store.data.map { it[fallbackKey(id)] }
+    suspend fun setFallback(id: String, provider: String?) {
+        store.edit { prefs ->
+            if (provider == null) prefs.remove(fallbackKey(id)) else prefs[fallbackKey(id)] = provider
+        }
+    }
+
+    private val offlineIds = androidx.datastore.preferences.core.stringSetPreferencesKey("offline_playlists")
+    private val quota = intPreferencesKey("download_limit_gib")
+    val downloadLimitGiB = store.data.map { it[quota] ?: 0 }
+    val offlinePlaylists = store.data.map { it[offlineIds].orEmpty() }
+
+    suspend fun setOffline(id: Long, enabled: Boolean) {
+        store.edit {
+            val ids = it[offlineIds].orEmpty()
+            it[offlineIds] = if (enabled) ids + id.toString() else ids - id.toString()
+        }
+    }
+
+    suspend fun setDownloadLimit(gib: Int) {
+        require(gib >= 0)
+        store.edit { it[quota] = gib }
+    }
+
     private object K {
         val theme = stringPreferencesKey("theme")
         val amoled = booleanPreferencesKey("amoled")

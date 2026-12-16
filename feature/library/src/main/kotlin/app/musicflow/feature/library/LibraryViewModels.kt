@@ -31,6 +31,8 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.first
+import app.musicflow.data.repositories.SettingsRepository
 import kotlinx.coroutines.flow.map
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -108,9 +110,24 @@ class UserPlaylistViewModel @Inject constructor(
     savedState: SavedStateHandle,
     @ApplicationContext private val context: Context,
     private val repo: PlaylistRepository,
+    library: LibraryRepository,
+    private val settings: SettingsRepository,
+    private val downloads: app.musicflow.playback.download.TrackDownloads,
     private val playback: PlaybackEngine,
 ) : ViewModel() {
     val id: Long = savedState.get<Long>("id") ?: savedState.get<String>("id")?.toLong() ?: 0L
+    val playRank = library.mostPlayed(Int.MAX_VALUE).map { tracks ->
+        tracks.mapIndexed { rank, track -> track.id to rank }.toMap()
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
+
+    val offline = settings.offlinePlaylists.map { id.toString() in it }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+
+    fun setOffline(enabled: Boolean) = viewModelScope.launch {
+        settings.setOffline(id, enabled)
+        if (enabled) downloads.download(repo.entries(id).first().map { it.track })
+    }
+
     val playlist = repo.playlist(id).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
     private val dbEntries = repo.entries(id).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
@@ -128,18 +145,43 @@ class UserPlaylistViewModel @Inject constructor(
     }
 
     fun commitOrder() = viewModelScope.launch {
-        repo.reorder(id, entries.value.map { it.entryId })
-        dragging = false
+        try {
+            repo.reorder(id, entries.value.map { it.entryId })
+        } finally {
+            dragging = false
+            entries.value = dbEntries.value
+        }
     }
 
-    fun remove(entry: PlaylistEntry) = viewModelScope.launch {
-        val position = entries.value.indexOfFirst { it.entryId == entry.entryId }
-        repo.remove(id, entry.entryId)
-        _events.emit(LibraryEvent.Removed(entry.track.title) { viewModelScope.launch { repo.restore(id, entry.track, position) } })
+    private val removals = ArrayDeque<suspend () -> Unit>()
+    val undoCount = MutableStateFlow(0)
+
+    fun undoLatest() {
+        removals.lastOrNull()?.let { restore(it) }
+    }
+
+    private fun restore(action: suspend () -> Unit) {
+        if (!removals.remove(action)) return
+        undoCount.value = removals.size
+        viewModelScope.launch {
+            app.musicflow.core.common.runCatchingCancellable { action() }
+                .onFailure { _events.emit(LibraryEvent.Failed(it)) }
+        }
+    }
+
+    fun remove(group: List<PlaylistEntry>) = viewModelScope.launch {
+        val undo = repo.removeGroup(id, group.map { it.entryId }.toSet()) ?: return@launch
+        val label = group.singleOrNull()?.track?.title ?: context.getString(R.string.lib_selected_count, group.size)
+        if (removals.size == 10) removals.removeFirst()
+        removals.addLast(undo)
+        undoCount.value = removals.size
+        _events.emit(LibraryEvent.Removed(label) { restore(undo) })
+    }
+    fun playGroup(group: List<PlaylistEntry>, index: Int = 0, shuffle: Boolean = false) {
+        if (index in group.indices) playback.play(group.map { it.track }, index, shuffle, playlist.value?.name)
     }
     fun rename(name: String) = viewModelScope.launch { repo.rename(id, name) }
-    fun delete() = viewModelScope.launch { repo.delete(id) }
-    fun play(index: Int = 0, shuffle: Boolean = false) = playback.play(entries.value.map { it.track }, index, shuffle, playlist.value?.name)
+    fun delete() = viewModelScope.launch { settings.setOffline(id, false); repo.delete(id) }
 
     fun export(uri: Uri) = viewModelScope.launch {
         app.musicflow.core.common.runCatchingCancellable {
@@ -160,6 +202,7 @@ sealed interface SectionContent {
 @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class LibrarySectionViewModel @Inject constructor(
+    private val settings: SettingsRepository,
     savedState: SavedStateHandle,
     private val library: LibraryRepository,
     private val local: LocalMusicProvider,
@@ -191,7 +234,15 @@ class LibrarySectionViewModel @Inject constructor(
     fun refresh() { reload.value++ }
     fun clearHistory() = viewModelScope.launch { library.clearHistory() }
     fun deleteAllDownloads() = viewModelScope.launch { downloads.deleteAll() }
-    fun retryDownload(t: Track) { downloads.cancel(t.id); downloads.download(listOf(t)) }
+    val downloadLimit = settings.downloadLimitGiB.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
+    fun setDownloadLimit(gib: Int) = viewModelScope.launch { settings.setDownloadLimit(gib) }
+    fun retryDownload(t: Track) = downloads.download(listOf(t))
+    fun retryFailed(tracks: List<Track>) = downloads.download(tracks)
+    val radioHistory = library.radioHistory
+    val period = MutableStateFlow<app.musicflow.data.repositories.MixPeriod?>(null)
+    val mix = period.flatMapLatest { p ->
+        if (p == null) flowOf(null) else library.mix(p)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
     fun cancelDownload(t: Track) = downloads.cancel(t.id)
     fun play(tracks: List<Track>, index: Int, shuffle: Boolean = false, source: String? = null) = playback.play(tracks, index, shuffle, source)
 }
@@ -301,11 +352,15 @@ class ArtistViewModel @Inject constructor(
 
 @HiltViewModel
 class TrackMenuViewModel @Inject constructor(
+    private val settings: SettingsRepository,
     private val library: LibraryRepository,
     private val playlists: PlaylistRepository,
     private val playback: PlaybackEngine,
     private val downloads: app.musicflow.playback.download.TrackDownloads,
 ) : ViewModel() {
+    fun preferredSource(t: Track) = settings.fallbackFor(t.id.value)
+    fun prefer(t: Track, source: String?) = viewModelScope.launch { settings.setFallback(t.id.value, source) }
+
     val userPlaylists = playlists.playlists.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
     private val _events = MutableSharedFlow<LibraryEvent>(extraBufferCapacity = 4)
     val events: SharedFlow<LibraryEvent> = _events
@@ -346,6 +401,9 @@ class TrackMenuViewModel @Inject constructor(
     /** Adds to a playlist; returns duplicates so the UI can ask whether to add them anyway. */
     fun addToPlaylist(t: Track, playlist: UserPlaylist, force: Boolean = false) = viewModelScope.launch {
         val r = playlists.add(playlist.id, listOf(t), allowDuplicates = force)
+        if (r.added > 0 && playlist.id.toString() in settings.offlinePlaylists.first()) {
+            downloads.download(listOf(t))
+        }
         _events.emit(LibraryEvent.Added(r, playlist.name))
     }
 

@@ -128,4 +128,36 @@ class TrackActionsTest {
         compose.onAllNodesWithText("Undo")[0].performClick()
         compose.waitUntil(5_000) { runBlocking { playlists.entries(id).first() }.map { it.track.title } == listOf("Song 1", "Song 2", "Song 3") }
     }
+
+    @Config(qualifiers = "w393dp-h852dp-xhdpi")
+    @Test fun selectedSongsAreRemovedAndRestoredTogether() {
+        val id = runBlocking { playlists.create("Group").also { playlists.add(it, tracks) } }
+        compose.onNodeWithTag("tab_library").performClick()
+        waitText("Group")
+        compose.onAllNodesWithText("Group")[0].performClick()
+        waitText("Select all")
+        compose.onAllNodesWithText("Select all")[0].performClick()
+        waitText("Remove (3)")
+        compose.onAllNodesWithText("Remove (3)")[0].performClick()
+        waitText("Remove from playlist")
+        compose.onAllNodesWithText("Remove from playlist").let { it[it.fetchSemanticsNodes().lastIndex].performClick() }
+        waitText("Undo")
+        assertEquals(0, runBlocking { playlists.entries(id).first().size })
+        compose.onAllNodesWithText("Undo")[0].performClick()
+        compose.waitUntil(5_000) { runBlocking { playlists.entries(id).first() }.map { it.track.id } == tracks.map { it.id } }
+    }
+
+    @Config(qualifiers = "w393dp-h852dp-xhdpi")
+    @Test fun selectingFilteredSongsDoesNotIncludeHiddenRows() {
+        runBlocking { playlists.create("Filter mix").also { playlists.add(it, tracks) } }
+        compose.onNodeWithTag("tab_library").performClick()
+        waitText("Filter mix")
+        compose.onAllNodesWithText("Filter mix")[0].performClick()
+        waitText("Select all")
+        compose.onAllNodes(hasSetTextAction())[0].performTextInput("Song 2")
+        compose.waitForIdle()
+        compose.onAllNodesWithText("Select all")[0].performClick()
+        waitText("Remove (1)")
+        assertEquals(0, compose.onAllNodesWithText("Song 1").fetchSemanticsNodes().size)
+    }
 }

@@ -24,7 +24,7 @@ import javax.inject.Singleton
 
 data class UserPlaylist(val id: Long, val name: String, val trackCount: Int, val artworkUrl: String?, val updatedAt: Long, val sourceUrl: String?)
 
-data class PlaylistEntry(val entryId: Long, val position: Int, val track: Track)
+data class PlaylistEntry(val entryId: Long, val position: Int, val track: Track, val addedAt: Long = 0)
 
 /** Result of adding tracks: which were added and which were skipped as duplicates. */
 data class AddResult(val added: Int, val duplicates: List<Track>)
@@ -62,7 +62,7 @@ class PlaylistRepository @Inject constructor(
         p?.let { UserPlaylist(it.id, it.name, 0, null, it.updatedAt, it.sourceUrl) }
     }
 
-    fun entries(id: Long): Flow<List<PlaylistEntry>> = dao.entries(id).map { l -> l.map { PlaylistEntry(it.entryId, it.position, it.track()) } }
+    fun entries(id: Long): Flow<List<PlaylistEntry>> = dao.entries(id).map { l -> l.map { PlaylistEntry(it.entryId, it.position, it.track(), it.addedAt) } }
 
     suspend fun create(name: String, sourceUrl: String? = null): Long {
         val clean = name.trim().ifEmpty { "Playlist" }
@@ -96,6 +96,28 @@ class PlaylistRepository @Inject constructor(
         AddResult(toAdd.size, dups)
     }
 
+    /** Keep original IDs and timestamps. Undo only the removed rows, preserving later additions. */
+    suspend fun removeGroup(id: Long, ids: Set<Long>): (suspend () -> Unit)? = db.transaction {
+        val rows = dao.rawEntries(id)
+        val removed = rows.filter { it.entryId in ids }
+        if (removed.isEmpty()) return@transaction null
+        dao.rewriteOrder(id, rows.filterNot { it.entryId in ids }.map { it.entryId }, clock.now())
+        val undo: suspend () -> Unit = {
+            db.transaction {
+                if (dao.getPlaylist(id) == null) return@transaction
+                val current = dao.rawEntries(id).toMutableList()
+                val existing = current.map { it.entryId }.toSet()
+                removed.filterNot { it.entryId in existing }.forEach {
+                    current.add(it.position.coerceIn(0, current.size), it)
+                }
+                dao.clear(id)
+                dao.insertEntries(current.mapIndexed { i, row -> row.copy(position = i) })
+                dao.touch(id, clock.now())
+            }
+        }
+        undo
+    }
+
     suspend fun remove(id: Long, entryId: Long) = db.transaction {
         dao.deleteEntry(entryId)
         dao.rewriteOrder(id, dao.rawEntries(id).map { it.entryId }, clock.now())
@@ -118,7 +140,13 @@ class PlaylistRepository @Inject constructor(
         dao.rewriteOrder(id, order, clock.now())
     }
 
-    suspend fun reorder(id: Long, orderedEntryIds: List<Long>) = dao.rewriteOrder(id, orderedEntryIds, clock.now())
+    suspend fun reorder(id: Long, orderedEntryIds: List<Long>) = db.transaction {
+        val current = dao.rawEntries(id).map { it.entryId }
+        val requested = orderedEntryIds.toSet()
+        if (requested.size == orderedEntryIds.size && requested == current.toSet()) {
+            dao.rewriteOrder(id, orderedEntryIds, clock.now())
+        }
+    }
 
     // ------------------------------------------------------------- import / export
 

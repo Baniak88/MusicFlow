@@ -62,4 +62,6 @@
     <string name="player_out_bluetooth">Bluetooth device</string>
     <string name="player_share">Share</string>
     <string name="player_drag_to_close">Swipe down to close</string>
+    <string name="player_downloaded_source">Downloaded</string>
+    <string name="player_device_source">On device</string>
 </resources>

@@ -255,6 +255,9 @@ class MusicService : MediaLibraryService() {
         val m = item.mediaMetadata
         val art = artworkUrl?.let(android.net.Uri::parse) ?: MediaItems.toTrack(item)?.artworkUrl?.let(android.net.Uri::parse)
         if (m.title?.toString() == title && m.artist?.toString() == artist && m.artworkUri == art) return
+        if (settings.historyEnabled && player.playWhenReady) {
+            library.announce(listOfNotNull(artist?.substringBefore(" · "), title).joinToString(" "))
+        }
         val updated = item.buildUpon().setMediaMetadata(
             m.buildUpon().setTitle(title).setDisplayTitle(title).setArtist(artist).setSubtitle(artist).setArtworkUri(art).build(),
         ).build()

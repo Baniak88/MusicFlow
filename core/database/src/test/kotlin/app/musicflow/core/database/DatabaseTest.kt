@@ -83,6 +83,11 @@ class DatabaseTest {
         assertThat(h.recentlyPlayed(10).first().map { it.id }).containsExactly("yt:id3", "yt:id1", "yt:id2").inOrder()
         assertThat(h.mostPlayed(1).first().single().id).isEqualTo("yt:id1")
         assertThat(h.unfinished(0, 10).first().map { it.id }).containsExactly("yt:id3")
+        val ranking = h.ranking(0, Long.MAX_VALUE, false).first()
+        assertThat(ranking.map { it.track.id }).containsExactly("yt:id1", "yt:id3").inOrder()
+        assertThat(ranking.first().listeningMs).isEqualTo(400_000L)
+        assertThat(h.ranking(300, Long.MAX_VALUE, true).first().first().track.id).isEqualTo("yt:id3")
+        assertThat(h.ranking(0, 400, false).first().single().track.id).isEqualTo("yt:id1")
         val stats = h.trackStats(0).associateBy { it.trackId }
         assertThat(stats["yt:id1"]!!.plays).isEqualTo(2)
         assertThat(stats["yt:id2"]!!.skips).isEqualTo(1)

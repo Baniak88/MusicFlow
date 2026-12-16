@@ -62,4 +62,6 @@
     <string name="player_out_bluetooth">Urządzenie Bluetooth</string>
     <string name="player_share">Udostępnij</string>
     <string name="player_drag_to_close">Przesuń w dół, aby zamknąć</string>
+    <string name="player_downloaded_source">Pobrane</string>
+    <string name="player_device_source">Na urządzeniu</string>
 </resources>

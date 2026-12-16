@@ -53,6 +53,10 @@ object TextMatching {
         return 1.0 - levenshtein(x, y).toDouble() / longest
     }
 
+    private val version = Regex("""\b(live|remix|acoustic|instrumental|karaoke|cover|slowed|sped up|radio edit|extended mix)\b""")
+    private fun versions(title: String) = version.findAll(nonAlnum.replace(title.lowercase(), " "))
+        .map { it.value }.toSet()
+
     /**
      * Whether two tracks can be considered the same recording. Used before falling back to an
      * alternative provider: we only substitute when title, artist and duration all agree.
@@ -62,10 +66,13 @@ object TextMatching {
         titleB: String, artistB: String?, durationB: Long?,
         durationToleranceMs: Long = 5_000,
     ): Boolean {
+        if (versions(titleA) != versions(titleB)) return false
+        if (normalize(titleA).isBlank() || normalize(titleB).isBlank()) return false
         if (similarity(titleA, titleB) < 0.85) return false
         if (artistA != null && artistB != null && similarity(artistA, artistB) < 0.7) {
             val a = normalize(artistA); val b = normalize(artistB)
-            if (!a.contains(b) && !b.contains(a)) return false
+            if (a.isBlank() || b.isBlank()) return false
+            if (!" $a ".contains(" $b ") && !" $b ".contains(" $a ")) return false
         }
         if (durationA != null && durationB != null && kotlin.math.abs(durationA - durationB) > durationToleranceMs) return false
         return true

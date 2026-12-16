@@ -8,6 +8,7 @@ import app.musicflow.core.model.ProviderError
 import app.musicflow.core.model.ResolvedStream
 import app.musicflow.core.model.Track
 import app.musicflow.playback.download.DownloadProgress
+import app.musicflow.playback.download.DownloadQuotaExceeded
 import app.musicflow.playback.download.TrackDownloads
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.CoroutineScope
@@ -44,7 +45,7 @@ class TrackDownloadsTest {
     @After fun tearDown() { scope.cancel(); server.shutdown() }
 
     private fun downloads(
-        dir: File = tmp.root, failWith: ProviderError? = null, alternativeUrl: String? = null,
+        limit: Long = 0, dir: File = tmp.root, failWith: ProviderError? = null, alternativeUrl: String? = null,
         awaitNetwork: suspend (() -> Unit) -> Unit = { }, onWork: () -> Unit = { },
     ): TrackDownloads {
         server.dispatcher = object : Dispatcher() {
@@ -56,7 +57,7 @@ class TrackDownloadsTest {
         }
         val base = server.url("/").toString()
         return TrackDownloads(
-            dir = dir, client = client,
+            dir = dir, client = client, limitBytes = { limit },
             resolve = { id, _ ->
                 resolves++
                 failWith?.let { throw it }
@@ -106,6 +107,16 @@ class TrackDownloadsTest {
         assertThat(file.exists()).isFalse()
         assertThat(d.localStream(MediaId("yt:abc"))).isNull()
         assertThat(downloads().state.value.done).isEmpty()
+    }
+
+    @Test fun limitRejectsOversizedAudioAndCleansPartialFile() {
+        val d = downloads(limit = 1024L)
+        d.download(listOf(track))
+        val state = await { d.state.first { it.pending["yt:abc"] is DownloadProgress.Failed } }
+        val failure = state.pending["yt:abc"] as DownloadProgress.Failed
+        assertThat(failure.error.cause).isInstanceOf(DownloadQuotaExceeded::class.java)
+        assertThat(state.done).isEmpty()
+        assertThat(tmp.root.listFiles().orEmpty().any { it.extension == "part" }).isFalse()
     }
 
     @Test fun failuresAreReportedAndLeaveNoFiles() {

@@ -3,6 +3,21 @@
 All notable changes are documented here. Format: [Keep a Changelog](https://keepachangelog.com),
 versioning: [SemVer](https://semver.org).
 
+## Unreleased
+
+### Android
+- Search a playlist by title or artist and sort by title, artist, play count or date added. Switch back to
+  playlist order for drag-and-drop. Long-press to select songs, or select all visible results.
+  Duplicate selection keeps the first entry for each track ID. The playlist menu can undo the last ten removals during a visit.
+- Choose automatic downloads for a playlist from its menu. This queues eligible existing songs
+  and later additions from the track menu. Turning it off keeps saved files.
+  Downloaded now offers a limit for new audio files and a single retry for all failures.
+- Listening history offers weekly and calendar-year rankings, recent discoveries and tracks
+  last heard at least 30 days ago. Rankings exclude skipped plays. Tap recent radio titles
+  from this session to search for them.
+- See the active source on the player, search for another version from a song menu or choose
+  which enabled online source to try first on failure. Automatic matching checks recording versions.
+
 ## [1.2.6] - 2026-12-08
 
 ### Changed

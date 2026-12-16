@@ -325,6 +325,18 @@ private fun ProgressSection(progress: Progress, fallbackDuration: Long?, onSeek:
 private fun QualityLine(status: EngineStatus, onClick: () -> Unit) {
     val stream = status.stream
     val format = status.format
+    val source = when {
+        stream == null -> null
+        stream.cacheKey.startsWith("download:") -> stringResource(R.string.player_downloaded_source)
+        else -> when (stream.mediaId.providerId) {
+            "yt" -> "YouTube Music"
+            "sc" -> "SoundCloud"
+            "au" -> "Audius"
+            "local" -> stringResource(R.string.player_device_source)
+            "radio" -> "Radio"
+            else -> null
+        }
+    }
     val text = when {
         stream != null && stream.describe().isNotEmpty() -> stream.describe()
         format != null -> listOfNotNull(
@@ -335,7 +347,7 @@ private fun QualityLine(status: EngineStatus, onClick: () -> Unit) {
         else -> ""
     }
     Text(
-        text.ifEmpty { stringResource(R.string.player_quality) } + "  ›",
+        listOfNotNull(source, text.ifEmpty { stringResource(R.string.player_quality) }).joinToString(" · ") + "  ›",
         style = MaterialTheme.typography.labelSmall,
         color = Color.White.copy(alpha = 0.7f),
         textAlign = androidx.compose.ui.text.style.TextAlign.Center,

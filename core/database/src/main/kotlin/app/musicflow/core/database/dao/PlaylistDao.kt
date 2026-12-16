@@ -24,6 +24,7 @@ data class PlaylistWithCount(
 data class PlaylistEntryWithTrack(
     val entryId: Long,
     val position: Int,
+    val addedAt: Long,
     val id: String,
     val title: String,
     val artists: List<app.musicflow.core.model.ArtistRef>,
@@ -60,7 +61,7 @@ interface PlaylistDao {
     @Query("DELETE FROM playlists WHERE id = :id") suspend fun delete(id: Long)
 
     @Query(
-        """SELECT e.entryId, e.position, t.* FROM playlist_entries e JOIN tracks t ON t.id = e.trackId
+        """SELECT e.entryId, e.position, e.addedAt, t.* FROM playlist_entries e JOIN tracks t ON t.id = e.trackId
            WHERE e.playlistId = :playlistId ORDER BY e.position""",
     )
     fun entries(playlistId: Long): Flow<List<PlaylistEntryWithTrack>>
