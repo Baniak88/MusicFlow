@@ -53,6 +53,34 @@ class StreamRepositoryTest {
         assertThat(calls).isEqualTo(2)
     }
 
+    @Test fun qualityChangeUsesOnlyMatchingCachedMetadata() = runTest {
+        var quality = AudioQuality.DATA_SAVER
+        val repo = StreamRepository({ _, q -> stream(q.name, null) }, { quality }, DiagnosticsLog())
+        repo.resolve(id)
+        quality = AudioQuality.BEST
+        assertThat(repo.cached(id)).isNull()
+        repo.resolve(id)
+        assertThat(repo.cached(id)?.url).isEqualTo("BEST")
+        quality = AudioQuality.DATA_SAVER
+        assertThat(repo.cached(id)?.url).isEqualTo("DATA_SAVER")
+    }
+
+    @Test fun cancelledResolutionDoesNotBlockTheNextPlay() = runTest {
+        val started = CompletableDeferred<Unit>()
+        val repo = StreamRepository({ _, _ ->
+            if (++calls == 1) {
+                started.complete(Unit)
+                kotlinx.coroutines.awaitCancellation()
+            }
+            stream("ok", null)
+        }, { AudioQuality.BEST }, DiagnosticsLog())
+        val owner = async { repo.resolve(id) }
+        started.await()
+        owner.cancel()
+        owner.join()
+        assertThat(repo.resolve(id).url).isEqualTo("ok")
+    }
+
     @Test fun concurrentRequestsAreDeduplicated() = runTest {
         val gate = CompletableDeferred<Unit>()
         val repo = StreamRepository({ _, _ -> calls++; gate.await(); stream("u", null) }, { AudioQuality.HIGH }, DiagnosticsLog())

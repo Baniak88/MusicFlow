@@ -60,6 +60,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -303,7 +304,7 @@ class MusicService : MediaLibraryService() {
         val errorPolicy = StreamErrorPolicy(streams, diagnostics) { connectivity.current().isConnected }
         mediaSourceFactory = DefaultMediaSourceFactory(dataSources).setLoadErrorHandlingPolicy(errorPolicy)
         val loadControl = DefaultLoadControl.Builder()
-            .setBufferDurationsMs(s.bufferProfile.minBufferMs, s.bufferProfile.maxBufferMs, 1_000, 2_500)
+            .setBufferDurationsMs(s.bufferProfile.minBufferMs, s.bufferProfile.maxBufferMs, PlaybackBuffering.startupMs(s.bufferProfile), 2_500)
             .setPrioritizeTimeOverSizeThresholds(true)
             .build()
         liveLoudness.targetLufs = s.normalization.targetLufs
@@ -368,6 +369,15 @@ class MusicService : MediaLibraryService() {
     }
 
     private val playerListener = object : Player.Listener {
+        override fun onEvents(player: Player, events: Player.Events) {
+            if (events.containsAny(
+                    Player.EVENT_MEDIA_ITEM_TRANSITION, Player.EVENT_TIMELINE_CHANGED,
+                    Player.EVENT_SHUFFLE_MODE_ENABLED_CHANGED, Player.EVENT_REPEAT_MODE_CHANGED,
+                    Player.EVENT_IS_PLAYING_CHANGED, Player.EVENT_PLAYBACK_STATE_CHANGED,
+                )
+            ) prepareNext()
+        }
+
         override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) {
             if (shuffleModeEnabled) reshuffleFromCurrent()
         }
@@ -396,7 +406,6 @@ class MusicService : MediaLibraryService() {
             effects.ensureActive()
             runtime.clearError()
             maybeContinueQueue()
-            prefetchNext()
             schedulePersist()
         }
 
@@ -586,6 +595,7 @@ class MusicService : MediaLibraryService() {
         scope.launch {
             connectivity.status.collect { status ->
                 diagnostics.i("network", "Network: ${status.type} metered=${status.isMetered}")
+                prepareNext()
                 if (status.isConnected && player.playerError != null) {
                     val err = runtime.status.value.lastError
                     if (err == null || err.isTransient) { diagnostics.i("playback", "Network back; resuming"); player.prepare() }
@@ -615,6 +625,7 @@ class MusicService : MediaLibraryService() {
                     val changedNow = if (metered) old.qualityMobile != s.qualityMobile else old.qualityWifi != s.qualityWifi
                     streams.clear()
                     if (changedNow) reloadCurrentForQuality()
+                    prepareNext()
                 }
                 effects.setLeveling(s.volumeLeveling)
                 liveLoudness.targetLufs = s.normalization.targetLufs
@@ -679,15 +690,48 @@ class MusicService : MediaLibraryService() {
         }
     }
 
-    /** Resolves the next track's stream URL in advance so the transition is seamless. */
-    private fun prefetchNext() {
-        if (!player.hasNextMediaItem()) return
+    private data class NextTrack(val index: Int, val id: MediaId, val quality: AudioQuality, val durationUs: Long)
+    private var preparing: NextTrack? = null
+    private var warmup: Job? = null
+
+    private fun nextTrack(): NextTrack? {
+        if (!player.isPlaying || player.repeatMode == Player.REPEAT_MODE_ONE || !player.hasNextMediaItem()) return null
+        val current = player.currentMediaItem?.mediaId?.let(MediaId::parseOrNull) ?: return null
         val index = player.nextMediaItemIndex
-        val next = player.getMediaItemAt(index)
-        val id = MediaId.parseOrNull(next.mediaId) ?: return
-        appScope.launch(Dispatchers.IO) {
-            val stream = runCatching { streams.resolve(id, MediaItems.toTrack(next)) }.getOrNull() ?: return@launch
-            scope.launch { fixStreamType(index, id.value, stream.isHls, current = false) }
+        val next = MediaId.parseOrNull(player.getMediaItemAt(index).mediaId) ?: return null
+        if (!PlaybackBuffering.canPrepare(current, next)) return null
+        val network = connectivity.status.value
+        if (!network.isConnected) return null
+        val quality = if (network.isMetered) settings.qualityMobile else settings.qualityWifi
+        return NextTrack(index, next, quality, PlaybackBuffering.preloadUs(network, quality, settings.bufferProfile))
+    }
+
+    private fun prepareNext() {
+        val target = nextTrack()
+        if (target == preparing) return
+        preparing = target
+        warmup?.cancel()
+        if (player.preloadConfiguration != ExoPlayer.PreloadConfiguration.DEFAULT) {
+            player.preloadConfiguration = ExoPlayer.PreloadConfiguration.DEFAULT
+        }
+        if (target == null) return
+        warmup = scope.launch {
+            delay(250) // ignore intermediate songs during rapid skips
+            if (target != nextTrack()) return@launch
+            val item = player.getMediaItemAt(target.index)
+            if (target.id.providerId != app.musicflow.core.model.ProviderIds.LOCAL) {
+                // A skip can turn this request into foreground playback. Let the shared
+                // resolution finish even when its original queue position disappears.
+                val result = appScope.async(Dispatchers.IO) {
+                    runCatching { streams.resolve(target.id, MediaItems.toTrack(item), target.quality) }
+                }.await()
+                val stream = result.getOrNull() ?: return@launch
+                if (target != nextTrack() || stream.isLive) return@launch
+                fixStreamType(target.index, target.id.value, stream.isHls, current = false)
+            }
+            if (target.durationUs > 0 && target == nextTrack()) {
+                player.preloadConfiguration = ExoPlayer.PreloadConfiguration(target.durationUs)
+            }
         }
     }
 

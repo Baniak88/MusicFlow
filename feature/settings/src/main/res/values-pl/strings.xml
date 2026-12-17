@@ -25,7 +25,7 @@
     <string name="set_quality_standard">Standardowa (≤ 128 kb/s)</string>
     <string name="set_quality_high">Wysoka (≤ 192 kb/s)</string>
     <string name="set_quality_best">Najlepsza dostępna</string>
-    <string name="set_quality_note">Odtwarzacz pokazuje kodek i bitrate zgłaszane przez źródło. Strumienie online są stratne (Opus/AAC); bezstratność jest pokazywana tylko dla bezstratnych plików lokalnych.</string>
+    <string name="set_quality_note">Najlepsza dostępna jakość może zwiększyć zużycie danych komórkowych. Aby je ograniczyć, wybierz oszczędzanie danych. Odtwarzacz pokazuje kodek i bitrate zgłaszane przez źródło. Strumienie online są stratne (Opus/AAC); bezstratność jest pokazywana tylko dla bezstratnych plików lokalnych.</string>
     <string name="set_buffer">Buforowanie</string>
     <string name="set_buffer_low">Małe (mniej pamięci i danych)</string>
     <string name="set_buffer_balanced">Zrównoważone</string>

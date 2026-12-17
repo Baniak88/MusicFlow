@@ -43,6 +43,16 @@ class YouTubeHelpersTest {
     private fun c(itag: Int, kbps: Int?, codec: String, original: Boolean = true) =
         AudioCandidate(itag, "u$itag", null, codec, kbps, 48_000, 2, null, original)
 
+    @Test fun knownBitrateAndStereoBreakQualityTies() {
+        val mono = c(1, 160, "opus").copy(channels = 1)
+        val stereo = c(2, 160, "aac")
+        val unknown = c(3, null, "opus")
+        assertThat(StreamSelector.select(listOf(mono, stereo), AudioQuality.BEST)).isEqualTo(stereo)
+        assertThat(StreamSelector.select(listOf(unknown, stereo), AudioQuality.STANDARD)).isEqualTo(stereo)
+        assertThat(StreamSelector.select(listOf(unknown), AudioQuality.BEST)).isEqualTo(unknown)
+        assertThat(StreamSelector.select(listOf(stereo, c(4, 160, "opus")), AudioQuality.BEST)?.formatId).isEqualTo(4)
+    }
+
     @Test fun selectsStreamForQuality() {
         val all = listOf(c(139, 48, "mp4a"), c(249, 50, "opus"), c(250, 70, "opus"), c(140, 129, "mp4a"), c(251, 135, "opus"))
         assertThat(StreamSelector.select(all, AudioQuality.DATA_SAVER)?.formatId).isEqualTo(249)

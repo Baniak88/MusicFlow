@@ -243,7 +243,9 @@ class RepositoryTest {
 
     @Test fun settingsPersistAndDefault() = runTest {
         assertThat(settings.current().themeMode).isEqualTo(ThemeMode.DARK)
-        assertThat(settings.current().qualityMobile).isEqualTo(AudioQuality.HIGH)
+        assertThat(settings.current().qualityMobile).isEqualTo(AudioQuality.BEST)
+        settings.setQualityMobile(AudioQuality.DATA_SAVER)
+        assertThat(settings.current().qualityMobile).isEqualTo(AudioQuality.DATA_SAVER)
         assertThat(settings.current().qualityWifi).isEqualTo(AudioQuality.BEST)
         settings.setThemeMode(ThemeMode.LIGHT)
         settings.setAmoled(true)

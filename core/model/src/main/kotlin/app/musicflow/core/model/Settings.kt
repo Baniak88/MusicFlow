@@ -23,7 +23,7 @@ data class UserSettings(
     /** BCP-47 language tag, empty = follow system. */
     val languageTag: String = "",
     val qualityWifi: AudioQuality = AudioQuality.BEST,
-    val qualityMobile: AudioQuality = AudioQuality.HIGH,
+    val qualityMobile: AudioQuality = AudioQuality.BEST,
     val cacheSizeMb: Int = 512,
     /** Downloads wait for an unmetered network (Wi-Fi). */
     val downloadWifiOnly: Boolean = false,

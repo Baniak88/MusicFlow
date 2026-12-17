@@ -25,10 +25,18 @@ object StreamSelector {
     fun select(candidates: List<AudioCandidate>, quality: AudioQuality): AudioCandidate? {
         if (candidates.isEmpty()) return null
         val pool = candidates.filter { it.isOriginalTrack }.ifEmpty { candidates }
-        val ordered = pool.sortedWith(
-            compareBy<AudioCandidate> { it.bitrateKbps ?: 0 }.thenBy { if (it.codec?.contains("opus", true) == true) 1 else 0 },
+        val rated = pool.filter { (it.bitrateKbps ?: 0) > 0 }.ifEmpty { pool }
+        val cap = quality.maxBitrateKbps
+        val within = if (cap == null) rated else rated.filter { (it.bitrateKbps ?: 0) <= cap }
+        val eligible = within.ifEmpty {
+            val lowest = rated.minOf { it.bitrateKbps ?: 0 }
+            rated.filter { it.bitrateKbps == lowest }
+        }
+        return eligible.maxWithOrNull(
+            compareBy<AudioCandidate> { it.bitrateKbps ?: 0 }
+                .thenBy { it.channels == 2 }
+                .thenBy { it.codec?.contains("opus", true) == true }
+                .thenBy { it.sampleRateHz ?: 0 },
         )
-        val max = quality.maxBitrateKbps ?: return ordered.last()
-        return ordered.lastOrNull { (it.bitrateKbps ?: 0) <= max } ?: ordered.first()
     }
 }

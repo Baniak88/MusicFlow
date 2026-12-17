@@ -169,6 +169,26 @@ class MusicBrainzTest {
         assertThat(MusicBrainzProvider.bestMatch(mb, listOf(cover, live))).isNull()
     }
 
+    @Test fun matchedAudioKeepsDifferentCacheKeysForDifferentFormats() = runBlocking {
+        MockWebServer().apply {
+            enqueue(MockResponse().setBody("""{"id":"r1","title":"Karma Police","length":264066,"artist-credit":[{"name":"Radiohead","artist":{"id":"a1","name":"Radiohead"}}]}"""))
+        }.use { server ->
+            val audio = object : app.musicflow.data.providers.api.AudioMatcher {
+                override val name = "yt"
+                override suspend fun candidates(query: String) = listOf(track("Karma Police", "Radiohead", 264_066))
+                override suspend fun resolve(id: MediaId, quality: AudioQuality) =
+                    ResolvedStream(id, "https://example.com/song", null, null, null, null,
+                        expiresAtMillis = null, cacheKey = if (quality == AudioQuality.BEST) "yt:song:251" else "yt:song:249")
+            }
+            val p = provider(server, audio)
+            val id = MediaId("mbr:r1")
+            assertThat(p.resolve(id, AudioQuality.DATA_SAVER).cacheKey).isEqualTo("yt:song:249")
+            val best = p.resolve(id, AudioQuality.BEST)
+            assertThat(best.cacheKey).isEqualTo("yt:song:251")
+            assertThat(best.mediaId).isEqualTo(id)
+        }
+    }
+
     @Test fun noReliableMatchIsReportedNotGuessed() = runBlocking {
         MockWebServer().apply { enqueue(MockResponse().setBody("""{"id":"r1","title":"Karma Police","length":264066,"artist-credit":[{"name":"Radiohead","joinphrase":"","artist":{"id":"a1","name":"Radiohead"}}]}""")) }.use { s ->
             var resolved = false

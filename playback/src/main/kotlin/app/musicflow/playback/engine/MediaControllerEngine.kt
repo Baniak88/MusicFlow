@@ -50,6 +50,7 @@ class MediaControllerEngine @Inject constructor(
     private var controller: MediaController? = null
     private val pending = ArrayDeque<(MediaController) -> Unit>()
     private var connecting = false
+    private var pendingReplacement = false
 
     init { connect() }
 
@@ -64,7 +65,9 @@ class MediaControllerEngine @Inject constructor(
             }.onSuccess { c ->
                 controller = c
                 c.addListener(listener)
-                restoreIfEmpty(c)
+                // A tap during connection already supplies a complete queue.
+                if (!pendingReplacement) restoreIfEmpty(c)
+                pendingReplacement = false
                 refresh(c)
                 while (pending.isNotEmpty()) pending.removeFirst().invoke(c)
             }.onFailure {
@@ -78,7 +81,8 @@ class MediaControllerEngine @Inject constructor(
     private suspend fun restoreIfEmpty(c: MediaController) {
         if (c.mediaItemCount > 0) return
         val tracks = runCatching { library.restoreQueue() }.getOrDefault(emptyList())
-        if (tracks.isEmpty()) return
+        // The user may have pressed Play while Room was reading the last session.
+        if (tracks.isEmpty() || c.mediaItemCount > 0) return
         val prefs = context.getSharedPreferences("playback_state", Context.MODE_PRIVATE)
         val index = prefs.getInt(MusicService.KEY_INDEX, 0).coerceIn(0, tracks.lastIndex)
         c.setMediaItems(tracks.map(MediaItems::toMediaItem), index, prefs.getLong(MusicService.KEY_POSITION, 0))
@@ -89,17 +93,24 @@ class MediaControllerEngine @Inject constructor(
 
     private val mainHandler = android.os.Handler(android.os.Looper.getMainLooper())
 
-    private fun withController(block: (MediaController) -> Unit) {
+    private fun withController(replacesQueue: Boolean = false, block: (MediaController) -> Unit) {
         if (android.os.Looper.myLooper() != android.os.Looper.getMainLooper()) {
-            mainHandler.post { withController(block) }
+            mainHandler.post { withController(replacesQueue, block) }
             return
         }
         val c = controller
-        if (c != null) block(c) else { pending.addLast(block); connect() }
+        if (c != null) block(c) else {
+            if (replacesQueue) pendingReplacement = true
+            pending.addLast(block)
+            connect()
+        }
     }
 
     private val listener = object : Player.Listener {
-        override fun onEvents(player: Player, events: Player.Events) = refresh(player)
+        override fun onEvents(player: Player, events: Player.Events) {
+            // Buffering, position and audio events do not change the order or track metadata.
+            refresh(player, rebuildQueue = events.containsAny(Player.EVENT_TIMELINE_CHANGED, Player.EVENT_SHUFFLE_MODE_ENABLED_CHANGED))
+        }
     }
 
     /** Queue indices in the order they will play (the shuffle order while shuffling). */
@@ -115,8 +126,9 @@ class MediaControllerEngine @Inject constructor(
         return if (order.size == t.windowCount) order else (0 until p.mediaItemCount).toList()
     }
 
-    private fun refresh(p: Player) {
-        val queue = playOrder(p).mapNotNull { i ->
+    private fun refresh(p: Player, rebuildQueue: Boolean = true) {
+        // Avoid decoding every item's JSON on the main thread for each playback event.
+        val queue = if (!rebuildQueue) _state.value.queue else playOrder(p).mapNotNull { i ->
             val item = p.getMediaItemAt(i)
             MediaItems.toTrack(item)?.let { QueueEntry(i, "${item.mediaId}#$i", it) }
         }
@@ -160,7 +172,7 @@ class MediaControllerEngine @Inject constructor(
     override fun play(tracks: List<Track>, startIndex: Int, shuffle: Boolean, source: String?) {
         if (tracks.isEmpty()) return
         scope.launch { runCatching { library.rememberAll(tracks) } } // DB work off the main thread
-        withController { c ->
+        withController(replacesQueue = true) { c ->
             c.playlistMetadata = androidx.media3.common.MediaMetadata.Builder().setTitle(source).build()
             c.shuffleModeEnabled = shuffle
             val start = if (shuffle && startIndex == 0) tracks.indices.random() else startIndex.coerceIn(0, tracks.lastIndex)

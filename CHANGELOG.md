@@ -5,6 +5,15 @@ versioning: [SemVer](https://semver.org).
 
 ## Unreleased
 
+### Android
+- Start playback after 500 ms of buffered audio in Balanced mode and 350 ms in Low mode.
+  Keep the larger startup threshold on unstable connections with the Large profile.
+- Prepare the next song after playback starts, following queue edits and shuffle changes.
+  Media3 may preload five seconds on validated unmetered connections outside Low and Data saver modes.
+- Default to the best available mobile quality unless the listener saved a preference. Keep cached
+  formats distinct when playing matches from another provider and prefer stereo at equal bitrates.
+- Avoid decoding the whole queue on every player event and protect a new selection during cold start.
+
 ## [2.0.0] - 2026-12-17
 
 ### Android

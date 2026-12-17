@@ -262,7 +262,7 @@ class MusicBrainzProvider(
             match.id.also { matches[id.key] = it }
         }
         // Keep MusicFlow's own id (history, likes) but play the matched provider's stream.
-        return a.resolve(target, quality).copy(mediaId = id, cacheKey = a.name + ":" + target.key)
+        return a.resolve(target, quality).copy(mediaId = id)
     }
 
     companion object {

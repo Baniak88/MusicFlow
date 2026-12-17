@@ -276,7 +276,7 @@ class SoundCloudProvider(
         val match = app.musicflow.data.providers.api.AudioMatch.best(track, candidates)
             ?: throw ProviderError.Restricted(ProviderError.Restricted.Reason.DRM, "$DRM_MESSAGE; no identical recording was found on ${f.name}")
         diagnostics.i("soundcloud", "DRM-only on SoundCloud: playing ${track.title} via ${match.id}")
-        return f.resolve(match.id, quality).copy(mediaId = id, cacheKey = f.name + ":" + match.id.key)
+        return f.resolve(match.id, quality).copy(mediaId = id)
     }
 
     private fun streamOf(id: MediaId, chosen: AudioStream): ResolvedStream {

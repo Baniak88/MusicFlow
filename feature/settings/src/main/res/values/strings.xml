@@ -25,7 +25,7 @@
     <string name="set_quality_standard">Standard (≤ 128 kbps)</string>
     <string name="set_quality_high">High (≤ 192 kbps)</string>
     <string name="set_quality_best">Best available</string>
-    <string name="set_quality_note">The player shows the codec and bitrate reported by the source. Online streams are lossy (Opus/AAC); lossless is only shown for lossless local files.</string>
+    <string name="set_quality_note">Best available can use more mobile data. Choose Data saver to limit usage. The player shows the codec and bitrate reported by the source. Online streams are lossy (Opus/AAC); lossless is only shown for lossless local files.</string>
     <string name="set_buffer">Buffering</string>
     <string name="set_buffer_low">Low (less memory and data)</string>
     <string name="set_buffer_balanced">Balanced</string>

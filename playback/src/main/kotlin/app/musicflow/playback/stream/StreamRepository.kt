@@ -71,8 +71,11 @@ class StreamRepository(
             deferred.complete(stream)
             return stream
         } catch (t: Throwable) {
-            mutex.withLock { inFlight.remove(key) }
-            deferred.completeExceptionally(t)
+            // A timed-out owner must never leave future plays waiting on its deferred.
+            kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) {
+                mutex.withLock { inFlight.remove(key) }
+                deferred.completeExceptionally(t)
+            }
             throw t
         }
     }
@@ -97,7 +100,8 @@ class StreamRepository(
         cache.keys.filter { it.id == id }.forEach { k -> cache.remove(k)?.let { byUrl.remove(it.url) } }
     }
 
-    suspend fun cached(id: MediaId): ResolvedStream? = mutex.withLock { cache.entries.firstOrNull { it.key.id == id }?.value }
+    suspend fun cached(id: MediaId, q: AudioQuality = quality()): ResolvedStream? =
+        mutex.withLock { cache[Key(id, q)] }
 
     suspend fun clear() = mutex.withLock { cache.clear(); byUrl.clear() }
 
