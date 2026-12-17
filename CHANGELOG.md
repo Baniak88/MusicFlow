@@ -5,7 +5,9 @@ versioning: [SemVer](https://semver.org).
 
 ## Unreleased
 
-### Android 2.0.0
+## [2.0.0] - 2026-12-17
+
+### Android
 - Use the same rounded search field on playlists, in the library, in the queue and on the Search tab.
 - Group playlist actions into compact buttons, mark the current sort mode and keep the artwork
   stable while filtering. Show the total playing time when all track durations are known.
