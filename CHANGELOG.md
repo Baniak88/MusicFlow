@@ -5,6 +5,8 @@ versioning: [SemVer](https://semver.org).
 
 ## Unreleased
 
+## [2.0.1] - 2026-12-17
+
 ### Android
 - Start playback after 500 ms of buffered audio in Balanced mode and 350 ms in Low mode.
   Keep the larger startup threshold on unstable connections with the Large profile.

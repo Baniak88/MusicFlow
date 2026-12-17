@@ -3,13 +3,13 @@
 Zainstaluj plik `MusicFlow-<wersja>.apk` na obecną wersję albo zaktualizuj w aplikacji
 (Ustawienia → Aktualizacje). Biblioteka, playlisty, pobrane utwory i ustawienia zostają.
 
-### Nowości w wersji 2.0.0
+### Nowości w wersji 2.0.1
 
-- Wyszukiwarka na playliście, w bibliotece, w kolejce i w zakładce Szukaj ma teraz ten sam zaokrąglony kształt i korzysta z koloru wybranego w ustawieniach.
-- Na playliście znajdziesz przyciski „Sortuj” i „Zaznacz wszystkie”. Menu pokazuje bieżący sposób sortowania. Okładka pozostaje na miejscu podczas wyszukiwania.
-- Obok liczby utworów zobaczysz łączny czas odtwarzania, gdy znana jest długość wszystkich nagrań.
-- W polubionych, pobranych, ostatnio i najczęściej odtwarzanych utworach oraz muzyce z telefonu możesz wyszukać tytuł, wykonawcę lub album. Przycisk „Odtwórz” uruchamia tylko znalezione nagrania.
-- W kolejce wyszukasz i włączysz utwór bez zmiany kolejności pozostałych nagrań. Po wyczyszczeniu wyszukiwania wrócisz w poprzednie miejsce listy.
+- W profilu zrównoważonym odtwarzacz potrzebuje na start 0,5 sekundy dźwięku zamiast pełnej sekundy. Rzeczywisty czas oczekiwania zależy od połączenia i źródła muzyki.
+- Na połączeniach bez limitu aplikacja może przygotować do 5 sekund kolejnego utworu. Funkcja wyłącza się przy małym buforze i w trybie oszczędzania danych.
+- Długie kolejki wymagają mniej pracy przy zmianie utworu. Po uruchomieniu aplikacji wybrany utwór ma pierwszeństwo przed poprzednią sesją.
+- Przy takim samym bitrate odtwarzacz preferuje stereo. W pamięci podręcznej rozróżnia wersje tego samego nagrania w różnych jakościach.
+- Jeśli nie ustawiono wcześniej jakości w sieci komórkowej, aplikacja wybiera najlepszą dostępną. Może to zwiększyć zużycie danych. Własne ustawienia pozostają bez zmian.
 
 ### Funkcje MusicFlow
 - Źródła: YouTube Music, SoundCloud, Audius, radio (Radio Browser, Open FM, RMF ON, ESKA),
