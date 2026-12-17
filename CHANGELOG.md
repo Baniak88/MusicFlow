@@ -3,6 +3,27 @@
 All notable changes are documented here. Format: [Keep a Changelog](https://keepachangelog.com),
 versioning: [SemVer](https://semver.org).
 
+## Unreleased
+
+## [1.7.1] - 2026-12-17
+
+### Android
+- Dismiss obsolete playback errors when audio starts. Show only the latest skip notice and
+  let listeners close it manually.
+- Keep the selected radio station on playback errors and offer a retry. For Meloradio and
+  Radio Kiss FM on Open FM, look for a matching Polish HTTPS stream via Radio Browser.
+- Search saved playlists, liked songs, albums and artists together. Local filters accept Polish
+  names with or without diacritics. Playlist search also matches album names.
+- Tap a drag handle to move a song without dragging. Keep playlist selections on rotation,
+  add them to the queue together and confirm before clearing playback.
+- Retry a failed search page without losing results. New searches cancel old pages and suggestions.
+- Browse lyrics manually, return to the active line and retry failed requests. Network changes
+  refresh the quality picker, and the sleep timer updates while its dialog is open.
+- View remaining audio storage and download progress. Clear pending downloads while keeping
+  saved songs. Detect truncated files on startup and safely retry cancelled downloads.
+- Restore playlists and favourites in one database transaction. Handle large exports, malformed
+  M3U entries and repeated pages during import. Report failures when a file cannot be opened.
+
 ## [1.7.0] - 2026-12-16
 
 ### Android

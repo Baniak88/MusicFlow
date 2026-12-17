@@ -144,4 +144,16 @@
     <string name="lib_fallback_help">If this track fails, try this online source first when available. Local copies still take priority.</string>
     <string name="lib_auto">Automatic</string>
     <string name="lib_undo_latest">Undo last removal (%1$d)</string>
+    <string name="lib_clear_filter">Clear playlist search</string>
+    <string name="lib_already_queued">These songs are already downloaded or queued.</string>
+    <string name="lib_group_queued">Added to queue: %1$d</string>
+    <string name="lib_remaining">Remaining within the limit: %1$s</string>
+    <string name="lib_cancel_all">Clear download queue (%1$d)</string>
+    <string name="lib_stop_queue">Clear download queue</string>
+    <string name="lib_stop_queue_body">This will cancel active and waiting downloads and clear errors. Saved songs will stay on this device.</string>
+    <string name="lib_library_search">Search library</string>
+    <string name="lib_close_search">Close library search</string>
+    <string name="lib_deselect_all">Deselect all</string>
+    <string name="lib_clear_query">Clear search</string>
+    <string name="lib_no_library_match">No matches in your library</string>
 </resources>

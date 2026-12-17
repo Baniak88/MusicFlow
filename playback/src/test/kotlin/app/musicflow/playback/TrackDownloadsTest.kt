@@ -158,6 +158,46 @@ class TrackDownloadsTest {
         await { d.state.first { it.done.containsKey("yt:abc") } }
     }
 
+    @Test fun cancelWhileWaitingThenRetrySameTrack() {
+        val waiting = kotlinx.coroutines.CompletableDeferred<Unit>()
+        var attempts = 0
+        val d = downloads(awaitNetwork = { onWait ->
+            if (++attempts == 1) { onWait(); waiting.await() }
+        })
+        assertThat(d.download(listOf(track, track))).isEqualTo(1)
+        await { d.state.first { it.pending[track.id.value] == DownloadProgress.WaitingForWifi } }
+        assertThat(d.download(listOf(track))).isEqualTo(0)
+        d.cancel(track.id)
+        assertThat(d.pendingTrack(track.id.value)).isNull()
+        d.download(listOf(track))
+        await { d.state.first { it.done.size == 1 } }
+        assertThat(attempts).isEqualTo(2)
+        assertThat(d.state.value.pending).isEmpty()
+    }
+
+    @Test fun cancelAllWhileWaitingKeepsSavedSongs() {
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        var first = true
+        val d = downloads(awaitNetwork = { onWait ->
+            if (first) first = false else { onWait(); gate.await() }
+        })
+        d.download(listOf(track, track.copy(id = MediaId("yt:b")), track.copy(id = MediaId("yt:c"))))
+        await { d.state.first { it.pending["yt:b"] == DownloadProgress.WaitingForWifi } }
+        d.cancelAll()
+        assertThat(d.state.value.pending).isEmpty()
+        assertThat(d.pendingTrack("yt:c")).isNull()
+        assertThat(d.localStream(track.id)).isNotNull()
+    }
+
+    @Test fun truncatedFileIsNotReusedAfterRestart() {
+        val d = downloads()
+        d.download(listOf(track))
+        val saved = await { d.state.first { it.done.isNotEmpty() } }.done.values.single()
+        File(tmp.root, saved.file).writeBytes(byteArrayOf(1))
+        assertThat(d.localStream(track.id)).isNull()
+        assertThat(downloads().isDownloaded(track.id)).isFalse()
+    }
+
     @Test fun onlySingleFileSourcesCanBeDownloaded() {
         assertThat(TrackDownloads.canDownload(Track(MediaId("yt:a"), "x"))).isTrue()
         assertThat(TrackDownloads.canDownload(Track(MediaId("au:a"), "x"))).isTrue()

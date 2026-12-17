@@ -96,6 +96,7 @@ import app.musicflow.feature.settings.DiagnosticsScreen
 import app.musicflow.feature.settings.LicensesScreen
 import app.musicflow.feature.settings.SettingsScreen
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.collectLatest
 import java.net.URLDecoder
 import java.net.URLEncoder
 
@@ -271,11 +272,37 @@ fun MusicFlowShell(events: Flow<ShellEvent>) {
     val context = LocalContext.current
     val resources = androidx.compose.ui.platform.LocalResources.current
 
-    // A song the player skipped on its own: say which and why (age-restricted, removed, offline…).
-    LaunchedEffect(playerVm) {
-        playerVm.skipped.collect { s ->
-            val reason = resources.getString(s.error.messageRes())
-            snackbar.showSnackbar(resources.getString(R.string.skipped_track, s.title, reason), duration = androidx.compose.material3.SnackbarDuration.Long)
+    val engineStatus by playerVm.engineStatus.collectAsStateWithLifecycle()
+    val station = playback.current?.takeIf {
+        it.id.providerId == "radio" && playback.errorMessage != null && !playback.isPlaying &&
+            !playback.isBuffering && engineStatus.lastError?.isTransient == false
+    }
+    LaunchedEffect(station?.id, engineStatus.lastErrorAt) {
+        if (station == null) return@LaunchedEffect
+        val result = snackbar.showSnackbar(
+            resources.getString(R.string.station_failed, station.title),
+            actionLabel = resources.getString(R.string.station_retry),
+            withDismissAction = true,
+            duration = androidx.compose.material3.SnackbarDuration.Short,
+        )
+        val current = playerVm.state.value
+        if (result == androidx.compose.material3.SnackbarResult.ActionPerformed &&
+            current.current?.id == station.id && current.errorMessage != null && !current.isPlaying && !current.isBuffering
+        ) playerVm.togglePlay()
+    }
+
+    // Cancel both visible and queued skip notices when playback starts. Leave unrelated
+    // snackbars (e.g. Undo) alone, and never queue a backlog of consecutive failures.
+    if (!playback.isPlaying) {
+        LaunchedEffect(playerVm) {
+            playerVm.skipped.collectLatest { s ->
+                val reason = resources.getString(s.error.messageRes())
+                snackbar.showSnackbar(
+                    resources.getString(R.string.skipped_track, s.title, reason),
+                    withDismissAction = true,
+                    duration = androidx.compose.material3.SnackbarDuration.Short,
+                )
+            }
         }
     }
 

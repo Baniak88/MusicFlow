@@ -23,7 +23,10 @@
     <string name="player_sleep_timer">Sleep timer</string>
     <string name="player_sleep_active">Stops in about %1$d min</string>
     <string name="player_sleep_eot_active">Stops at the end of this track</string>
-    <string name="player_minutes">%1$d minutes</string>
+    <plurals name="player_minutes">
+        <item quantity="one">%1$d minute</item>
+        <item quantity="other">%1$d minutes</item>
+    </plurals>
     <string name="player_end_of_track">End of track</string>
     <string name="player_turn_off">Turn off</string>
     <string name="player_close">Close</string>
@@ -64,4 +67,8 @@
     <string name="player_drag_to_close">Swipe down to close</string>
     <string name="player_downloaded_source">Downloaded</string>
     <string name="player_device_source">On device</string>
+    <string name="player_retry_lyrics">Retry lyrics</string>
+    <string name="player_follow">Follow lyrics</string>
+    <string name="player_clear_question">Clear the queue?</string>
+    <string name="player_clear_explanation">Playback will stop and all entries (%1$d) will leave the queue. Your playlists will stay intact.</string>
 </resources>

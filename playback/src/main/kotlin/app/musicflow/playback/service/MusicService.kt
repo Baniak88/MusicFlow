@@ -32,6 +32,8 @@ import app.musicflow.core.model.ProviderError
 import app.musicflow.core.model.RepeatMode
 import app.musicflow.core.model.ResolvedStream
 import app.musicflow.core.model.Track
+import app.musicflow.data.providers.radio.RadioBrowserProvider
+import app.musicflow.data.providers.radio.RadioIds
 import app.musicflow.core.model.UserSettings
 import app.musicflow.core.network.ConnectivityMonitor
 import app.musicflow.data.providers.local.LocalMusicProvider
@@ -376,6 +378,7 @@ class MusicService : MediaLibraryService() {
                 reloadingIndex = null // same track re-resolved at a new quality: not a new listen
                 return
             }
+            networkRetryJob?.cancel()
             // A new list was started (or the playing item was removed): shuffle it from here.
             if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED) reshuffleFromCurrent()
             val viaCrossfade = crossfader.consumeSelfTransition()
@@ -408,6 +411,8 @@ class MusicService : MediaLibraryService() {
         override fun onPlaybackStateChanged(state: Int) {
             runtime.update { it.copy(buffering = state == Player.STATE_BUFFERING) }
             if (state == Player.STATE_READY) {
+                networkRetryJob?.cancel()
+                runtime.clearError()
                 consecutiveAutoSkips = 0
                 scope.launch {
                     val id = player.currentMediaItem?.mediaId?.let(MediaId::parseOrNull) ?: return@launch
@@ -491,15 +496,47 @@ class MusicService : MediaLibraryService() {
             error.errorCode in 4000..4999 -> ProviderError.Unavailable("Unsupported audio format", error)
             else -> ProviderError.Unknown(error.message ?: "Playback error", error)
         }
-        runtime.reportError(classified, classified.message)
         diagnostics.e("playback", "Player error ${error.errorCodeName}: ${classified::class.simpleName}", error)
 
-        if (classified.isTransient && !connectivity.current().isConnected && skipToDownloaded()) {
+        networkRetryJob?.cancel()
+        val item = player.currentMediaItem
+        val id = item?.mediaId?.let(MediaId::parseOrNull)
+        val canAdvance = StreamErrorClassifier.canAutoAdvance(id)
+        if (!canAdvance && !classified.isTransient && item != null && id != null) {
+            networkRetryJob = scope.launch {
+                val failed = streams.cached(id)
+                val station = MediaItems.toTrack(item)
+                val radio = registry.byId(RadioIds.STATION) as? RadioBrowserProvider
+                // A directory backup gets one attempt. On manual retry fetch a fresh primary URL.
+                if (station != null && radio != null && (failed == null || failed.cacheKey.startsWith("radio:openfm:")) &&
+                    (classified is ProviderError.Unavailable || classified is ProviderError.Parsing)
+                ) {
+                    val backup = try {
+                        radio.openFmBackup(id, station.title)
+                    } catch (e: ProviderError) {
+                        diagnostics.w("radio", "Backup lookup failed for $id (${e::class.simpleName})")
+                        null
+                    }
+                    if (player.playerError !== error || player.currentMediaItem?.mediaId != id.value) return@launch
+                    if (backup != null && streams.replaceLiveStream(failed, backup)) {
+                        diagnostics.i("radio", "Retrying $id via Radio Browser")
+                        if (!fixStreamType(player.currentMediaItemIndex, id.value, backup.isHls, current = true)) player.prepare()
+                        return@launch
+                    }
+                }
+                streams.invalidate(id)
+                // Keep the failed station selected, with Play available on the lock screen too.
+                player.pause()
+                runtime.reportError(classified, classified.message)
+            }
+            return
+        }
+        runtime.reportError(classified, classified.message)
+        if (canAdvance && classified.isTransient && !connectivity.current().isConnected && skipToDownloaded()) {
             return // offline: play on from the next downloaded track instead of waiting
         }
         if (classified.isTransient) {
             // Network drop or expired URL: retry the same item when (or while) online.
-            networkRetryJob?.cancel()
             networkRetryJob = scope.launch {
                 repeat(6) { attempt ->
                     if (classified is ProviderError.StreamExpired) player.currentMediaItem?.mediaId?.let(MediaId::parseOrNull)?.let { streams.invalidate(it) }
@@ -512,7 +549,7 @@ class MusicService : MediaLibraryService() {
                     if (player.playerError == null) return@launch
                 }
             }
-        } else if (player.hasNextMediaItem() && consecutiveAutoSkips < 5) {
+        } else if (canAdvance && player.hasNextMediaItem() && consecutiveAutoSkips < 5) {
             // Permanent problem with this track only: skip it rather than stopping the queue.
             player.currentMediaItem?.let(MediaItems::toTrack)?.let { runtime.reportSkipped(it.title, classified) }
             consecutiveAutoSkips++
@@ -662,10 +699,17 @@ class MusicService : MediaLibraryService() {
         if (index !in 0 until player.mediaItemCount) return false
         val item = player.getMediaItemAt(index)
         if (item.mediaId != mediaId || MediaItems.isQueuedAsHls(item) == hls) return false
-        val position = if (current) player.currentPosition else 0
+        val position = when {
+            !current -> 0L
+            mediaId.startsWith("radio:") -> C.TIME_UNSET // join the live edge of the new stream
+            else -> player.currentPosition
+        }
         if (current) reloadingIndex = index
         player.replaceMediaItem(index, MediaItems.withStreamType(item, hls))
-        if (current) { player.seekTo(index, position); player.prepare(); player.play() }
+        if (current) {
+            player.seekTo(index, position)
+            player.prepare() // keep playWhenReady, including a pause during backup lookup
+        }
         diagnostics.i("playback", "Re-queued ${item.mediaId} as ${if (hls) "HLS" else "file"} stream")
         return true
     }

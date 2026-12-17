@@ -170,7 +170,7 @@ private fun Results(state: ResultsState, padding: PaddingValues, vm: SearchViewM
     val listState = rememberLazyListState()
     app.musicflow.core.designsystem.navigation.ScrollToTopOnReselect(listState)
     val nearEnd by remember { derivedStateOf { listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index?.let { it >= listState.layoutInfo.totalItemsCount - 5 } == true } }
-    LaunchedEffect(nearEnd, state.nextPageToken) { if (nearEnd) vm.loadMore() }
+    LaunchedEffect(nearEnd, state.nextPageToken) { if (nearEnd && state.pageError == null) vm.loadMore() }
 
     LazyColumn(state = listState, contentPadding = PaddingValues(bottom = padding.calculateBottomPadding() + 16.dp)) {
         val sources = vm.sources
@@ -203,6 +203,14 @@ private fun Results(state: ResultsState, padding: PaddingValues, vm: SearchViewM
                     is MediaItemSummary.ArtistItem -> EntityRow(item.artist.name, stringResource(R.string.search_type_artist), item.artist.artworkUrl, circle = true) { nav.openArtist(item.artist.id) }
                     is MediaItemSummary.AlbumItem -> EntityRow(item.album.title, listOfNotNull(stringResource(R.string.search_type_album), item.album.artistLine.ifEmpty { null }).joinToString(" • "), item.album.artworkUrl) { nav.openCollection(item.album.id) }
                     is MediaItemSummary.PlaylistItem -> EntityRow(item.playlist.title, listOfNotNull(stringResource(R.string.search_type_playlist), item.playlist.owner).joinToString(" • "), item.playlist.artworkUrl) { nav.openCollection(item.playlist.id) }
+                }
+            }
+        }
+        state.pageError?.let { failure ->
+            item {
+                Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(errorMessage(failure), color = MaterialTheme.colorScheme.error)
+                    TextButton(onClick = vm::loadMore) { Text(stringResource(R.string.search_retry_page)) }
                 }
             }
         }

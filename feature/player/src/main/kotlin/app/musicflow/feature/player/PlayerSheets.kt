@@ -22,7 +22,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.DragHandle
+import app.musicflow.core.designsystem.component.ReorderHandle
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -64,7 +64,8 @@ fun QueueSheet(vm: PlayerViewModel, onDismiss: () -> Unit) {
     val state by vm.state.collectAsStateWithLifecycle()
     // Local list for smooth drag-and-drop; the move is sent to the player on drop.
     var local by remember(state.queue) { mutableStateOf(state.queue) }
-    var dragFrom by remember { mutableStateOf<Int?>(null) }
+    var confirmClear by remember { mutableStateOf(false) }
+    var dragFrom by remember(state.queue) { mutableStateOf<Int?>(null) }
     // While shuffling, the list shows the play order; reordering applies to the plain order only.
     val canReorder = !state.shuffle
     val listState = rememberLazyListState(initialFirstVisibleItemIndex = state.queue.indexOfFirst { it.index == state.currentIndex }.coerceAtLeast(0))
@@ -72,11 +73,22 @@ fun QueueSheet(vm: PlayerViewModel, onDismiss: () -> Unit) {
         val f = local.indexOfFirst { it.uid == from.key }; val t = local.indexOfFirst { it.uid == to.key }
         if (f >= 0 && t >= 0) { if (dragFrom == null) dragFrom = local[f].index; local = local.toMutableList().apply { add(t, removeAt(f)) } }
     }
+    if (confirmClear) AlertDialog(
+        onDismissRequest = { confirmClear = false },
+        title = { Text(stringResource(R.string.player_clear_question)) },
+        text = { Text(stringResource(R.string.player_clear_explanation, state.queue.size)) },
+        confirmButton = {
+            TextButton(onClick = { confirmClear = false; vm.clearQueue(); onDismiss() }) {
+                Text(stringResource(R.string.player_clear_queue))
+            }
+        },
+        dismissButton = { TextButton(onClick = { confirmClear = false }) { Text(stringResource(R.string.player_close)) } },
+    )
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.fillMaxHeight(0.9f).navigationBarsPadding()) {
             Row(Modifier.padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.player_queue), style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
-                TextButton(onClick = { vm.clearQueue(); onDismiss() }) { Text(stringResource(R.string.player_clear_queue)) }
+                TextButton(enabled = local.isNotEmpty(), onClick = { confirmClear = true }) { Text(stringResource(R.string.player_clear_queue)) }
             }
             LazyColumn(state = listState, contentPadding = PaddingValues(bottom = 24.dp)) {
                 items(local, key = { it.uid }) { entry ->
@@ -89,11 +101,15 @@ fun QueueSheet(vm: PlayerViewModel, onDismiss: () -> Unit) {
                                 isPlaying = entry.index == state.currentIndex,
                                 trailing = {
                                     IconButton(onClick = { vm.remove(entry.index) }) { Icon(Icons.Rounded.Close, stringResource(R.string.player_remove_from_queue)) }
-                                    if (canReorder) IconButton(onClick = {}, modifier = Modifier.draggableHandle(onDragStopped = {
-                                        val from = dragFrom; val to = local.indexOfFirst { it.uid == entry.uid }
-                                        if (from != null && to >= 0 && from != to) vm.move(from, to)
-                                        dragFrom = null
-                                    })) { Icon(Icons.Rounded.DragHandle, stringResource(R.string.player_reorder)) }
+                                    if (canReorder) ReorderHandle(
+                                        entry.index, local.size, stringResource(R.string.player_reorder),
+                                        Modifier.draggableHandle(onDragStopped = {
+                                            val from = dragFrom
+                                            val to = local.indexOfFirst { it.uid == entry.uid }
+                                            if (from != null && to >= 0 && from != to) vm.move(from, to)
+                                            dragFrom = null
+                                        }),
+                                    ) { vm.move(entry.index, it) }
                                 },
                             )
                         }
@@ -117,13 +133,17 @@ fun LyricsSheet(vm: PlayerViewModel, onDismiss: () -> Unit) {
             when (val l = lyrics) {
                 LyricsState.Idle, LyricsState.Loading -> Row(Modifier.fillMaxWidth().padding(32.dp), horizontalArrangement = Arrangement.Center) { CircularProgressIndicator() }
                 LyricsState.NotFound -> MessageState(stringResource(R.string.player_no_lyrics))
-                is LyricsState.Failed -> MessageState(stringResource(R.string.player_lyrics_failed), body = errorMessage(l.error))
+                is LyricsState.Failed -> MessageState(
+                        stringResource(R.string.player_lyrics_failed), body = errorMessage(l.error),
+                        actionLabel = stringResource(R.string.player_retry_lyrics),
+                        onAction = { state.current?.let(vm::loadLyrics) },
+                    )
                 is LyricsState.Loaded -> {
                     val synced = l.lyrics.synced
-                    if (synced != null) {
+                    if (!synced.isNullOrEmpty()) {
                         val current = synced.indexOfLast { it.timeMs <= progress.positionMs }
                         val list = rememberLazyListState()
-                        LaunchedEffect(current) { if (current > 2) list.animateScrollToItem(current - 2) }
+                        LaunchedEffect(current) { list.animateScrollToItem((current - 2).coerceAtLeast(0)) }
                         LazyColumn(state = list, modifier = Modifier.weight(1f), contentPadding = PaddingValues(vertical = 16.dp)) {
                             itemsIndexed(synced) { i, line ->
                                 Text(
@@ -145,6 +165,9 @@ fun LyricsSheet(vm: PlayerViewModel, onDismiss: () -> Unit) {
     }
 }
 
+private fun remainingMinutes(deadline: Long) =
+    ((deadline - System.currentTimeMillis()).coerceAtLeast(0) + 59_999) / 60_000
+
 @Composable
 fun SleepTimerDialog(vm: PlayerViewModel, current: SleepTimerState, onDismiss: () -> Unit) {
     val options = listOf(5, 15, 30, 45, 60, 90)
@@ -152,14 +175,19 @@ fun SleepTimerDialog(vm: PlayerViewModel, current: SleepTimerState, onDismiss: (
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.player_sleep_timer)) },
         text = {
-            Column {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
                 if (current is SleepTimerState.At) {
-                    val mins = ((current.endsAtMillis - System.currentTimeMillis()) / 60_000).coerceAtLeast(0) + 1
+                    val mins by androidx.compose.runtime.produceState(remainingMinutes(current.endsAtMillis), current.endsAtMillis) {
+                        while (value > 0) {
+                            kotlinx.coroutines.delay(1_000)
+                            value = remainingMinutes(current.endsAtMillis)
+                        }
+                    }
                     Text(stringResource(R.string.player_sleep_active, mins), color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(bottom = 8.dp))
                 }
                 if (current == SleepTimerState.EndOfTrack) Text(stringResource(R.string.player_sleep_eot_active), color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(bottom = 8.dp))
                 options.forEach { m ->
-                    Text(stringResource(R.string.player_minutes, m), modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp).clickable { vm.startSleep(m); onDismiss() }.padding(vertical = 12.dp))
+                    Text(androidx.compose.ui.res.pluralStringResource(R.plurals.player_minutes, m, m), modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp).clickable { vm.startSleep(m); onDismiss() }.padding(vertical = 12.dp))
                 }
                 Text(stringResource(R.string.player_end_of_track), modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp).clickable { vm.sleepEndOfTrack(); onDismiss() }.padding(vertical = 12.dp))
             }

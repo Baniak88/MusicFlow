@@ -192,7 +192,7 @@ class MediaControllerEngine @Inject constructor(
     }
 
     override fun togglePlayPause() = withController { c ->
-        if (c.isPlaying) c.pause() else {
+        if (c.playWhenReady && (c.isPlaying || c.playbackState == Player.STATE_BUFFERING)) c.pause() else {
             if (c.playbackState == Player.STATE_IDLE) c.prepare()
             if (c.playbackState == Player.STATE_ENDED) c.seekToDefaultPosition(0)
             c.play()

@@ -17,4 +17,5 @@
     <string name="search_type_artist">Wykonawca</string>
     <string name="search_type_album">Album</string>
     <string name="search_type_playlist">Playlista</string>
+    <string name="search_retry_page">Ponów wczytywanie kolejnych wyników</string>
 </resources>

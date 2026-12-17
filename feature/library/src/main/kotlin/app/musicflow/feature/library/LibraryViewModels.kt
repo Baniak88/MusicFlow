@@ -47,6 +47,8 @@ sealed interface LibraryEvent {
     data class Failed(val error: Throwable) : LibraryEvent
     data class Added(val result: AddResult, val playlistName: String) : LibraryEvent
     data object Exported : LibraryEvent
+    data object AlreadyQueued : LibraryEvent
+    data class GroupQueued(val count: Int) : LibraryEvent
     data class OpenPlaylist(val id: Long) : LibraryEvent
     /** Confirmation for "Play next" ([next]) / "Add to queue". */
     data class Queued(val title: String, val next: Boolean) : LibraryEvent
@@ -90,8 +92,7 @@ class LibraryViewModel @Inject constructor(
     }
 
     /** Plays liked songs starting with [track] (tapping a song plays it, it doesn't navigate). */
-    fun playFavoritesFrom(track: Track) {
-        val list = favorites.value
+    fun playFavoritesFrom(track: Track, list: List<Track> = favorites.value) {
         playback.play(list, list.indexOfFirst { it.id == track.id }.coerceAtLeast(0), source = likedSongsLabel)
     }
 
@@ -181,12 +182,22 @@ class UserPlaylistViewModel @Inject constructor(
         if (index in group.indices) playback.play(group.map { it.track }, index, shuffle, playlist.value?.name)
     }
     fun rename(name: String) = viewModelScope.launch { repo.rename(id, name) }
-    fun delete() = viewModelScope.launch { settings.setOffline(id, false); repo.delete(id) }
+    fun delete(onDeleted: () -> Unit) = viewModelScope.launch {
+        app.musicflow.core.common.runCatchingCancellable {
+            settings.setOffline(id, false)
+            repo.delete(id)
+        }.onSuccess { onDeleted() }.onFailure { _events.emit(LibraryEvent.Failed(it)) }
+    }
+
+    fun enqueue(group: List<PlaylistEntry>) {
+        playback.addToQueue(group.map { it.track })
+        _events.tryEmit(LibraryEvent.GroupQueued(group.size))
+    }
 
     fun export(uri: Uri) = viewModelScope.launch {
         app.musicflow.core.common.runCatchingCancellable {
             val text = repo.exportM3u(id)
-            withContext(Dispatchers.IO) { context.contentResolver.openOutputStream(uri, "wt")?.use { it.write(text.toByteArray()) } }
+            withContext(Dispatchers.IO) { checkNotNull(context.contentResolver.openOutputStream(uri, "wt")) { "Cannot open output file" }.use { it.write(text.toByteArray()) } }
         }.onSuccess { _events.emit(LibraryEvent.Exported) }.onFailure { _events.emit(LibraryEvent.Failed(it)) }
     }
 }
@@ -233,6 +244,7 @@ class LibrarySectionViewModel @Inject constructor(
 
     fun refresh() { reload.value++ }
     fun clearHistory() = viewModelScope.launch { library.clearHistory() }
+    fun cancelAllDownloads() = downloads.cancelAll()
     fun deleteAllDownloads() = viewModelScope.launch { downloads.deleteAll() }
     val downloadLimit = settings.downloadLimitGiB.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
     fun setDownloadLimit(gib: Int) = viewModelScope.launch { settings.setDownloadLimit(gib) }
@@ -241,7 +253,7 @@ class LibrarySectionViewModel @Inject constructor(
     val radioHistory = library.radioHistory
     val period = MutableStateFlow<app.musicflow.data.repositories.MixPeriod?>(null)
     val mix = period.flatMapLatest { p ->
-        if (p == null) flowOf(null) else library.mix(p)
+        if (p == null) flowOf(null) else library.mix(p).map { p to it }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
     fun cancelDownload(t: Track) = downloads.cancel(t.id)
     fun play(tracks: List<Track>, index: Int, shuffle: Boolean = false, source: String? = null) = playback.play(tracks, index, shuffle, source)
@@ -387,7 +399,9 @@ class TrackMenuViewModel @Inject constructor(
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
-    fun download(t: Track) { downloads.cancel(t.id); downloads.download(listOf(t)); _events.tryEmit(LibraryEvent.Downloading(1)) }
+    fun download(t: Track) {
+        if (downloads.download(listOf(t)) > 0) _events.tryEmit(LibraryEvent.Downloading(1))
+    }
     fun cancelDownload(t: Track) = downloads.cancel(t.id)
     fun deleteDownload(t: Track) = viewModelScope.launch { downloads.delete(t.id) }
     fun playNext(t: Track) { playback.playNext(t); _events.tryEmit(LibraryEvent.Queued(t.title, next = true)) }
@@ -435,9 +449,9 @@ class ListDownloadsViewModel @Inject constructor(
     fun downloadable(tracks: List<Track>) = tracks.filter { app.musicflow.playback.download.TrackDownloads.canDownload(it) }
 
     fun downloadAll(tracks: List<Track>) {
-        val todo = downloadable(tracks).filter { it.id.value !in downloadedIds.value }
-        downloads.download(todo)
-        _events.tryEmit(LibraryEvent.Downloading(todo.size))
+        val eligible = downloadable(tracks)
+        val count = downloads.download(eligible)
+        _events.tryEmit(if (count == 0 && eligible.isNotEmpty()) LibraryEvent.AlreadyQueued else LibraryEvent.Downloading(count))
     }
 }
 

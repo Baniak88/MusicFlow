@@ -17,6 +17,13 @@ class StreamErrorClassifierTest {
     private val spec = DataSpec(Uri.parse("https://example.com/a"))
     private fun http(code: Int) = HttpDataSource.InvalidResponseCodeException(code, null, null, emptyMap(), spec, ByteArray(0))
 
+    @Test fun errorsNeverAdvanceRadioQueues() {
+        for (id in listOf("radio:hls/net/openfm/12", "radio:net/rmf/9", "radio:uuid")) {
+            assertThat(StreamErrorClassifier.canAutoAdvance(app.musicflow.core.model.MediaId(id))).isFalse()
+        }
+        assertThat(StreamErrorClassifier.canAutoAdvance(app.musicflow.core.model.MediaId("yt:abc"))).isTrue()
+    }
+
     @Test fun expiredUrlIsRenewedAtMostTwice() {
         assertThat(StreamErrorClassifier.decide(http(403), 1)).isEqualTo(LoadDecision.Retry(300, renewUrl = true))
         assertThat(StreamErrorClassifier.decide(http(410), 2)).isEqualTo(LoadDecision.Retry(300, renewUrl = true))

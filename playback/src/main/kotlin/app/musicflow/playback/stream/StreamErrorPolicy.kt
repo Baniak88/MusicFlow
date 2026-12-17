@@ -19,6 +19,10 @@ sealed interface LoadDecision {
 object StreamErrorClassifier {
     private val network = RetryPolicy(maxAttempts = 8, initialDelayMs = 1_000, maxDelayMs = 20_000, jitterRatio = 0.1)
 
+    // Radio queues are station selectors, including when the connection drops.
+    fun canAutoAdvance(id: app.musicflow.core.model.MediaId?): Boolean =
+        id?.providerId != app.musicflow.core.model.ProviderIds.RADIO
+
     fun decide(error: Throwable, attempt: Int, isOnline: Boolean = true): LoadDecision {
         val root = generateSequence(error) { it.cause }.toList()
         root.firstNotNullOfOrNull { it as? StreamResolutionException }?.let { e ->

@@ -11,6 +11,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -71,6 +72,7 @@ fun LibrarySectionScreen(contentPadding: PaddingValues, vm: LibrarySectionViewMo
     val radio by vm.radioHistory.collectAsStateWithLifecycle()
     var showRadio by rememberSaveable { mutableStateOf(false) }
     val title = sectionTitle(vm.section)
+    var confirmCancel by rememberSaveable { mutableStateOf(false) }
     var confirmClear by rememberSaveable { mutableStateOf(false) }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { vm.refresh() }
 
@@ -102,7 +104,7 @@ fun LibrarySectionScreen(contentPadding: PaddingValues, vm: LibrarySectionViewMo
                 return@LazyColumn
             }
             if (period != null) {
-                val current = mix
+                val current = mix?.takeIf { it.first == period }?.second
                 if (current == null) item { SkeletonTrackRows() }
                 else if (current.tracks.isEmpty()) item { MessageState(stringResource(R.string.lib_section_empty)) }
                 else {
@@ -159,11 +161,26 @@ fun LibrarySectionScreen(contentPadding: PaddingValues, vm: LibrarySectionViewMo
                 item {
                     val limit by vm.downloadLimit.collectAsStateWithLifecycle()
                     Text(stringResource(R.string.lib_limit), Modifier.padding(horizontal = 16.dp))
-                    Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
+                    if (limit > 0) {
+                        val budget = limit * 1_073_741_824L
+                        val fraction = (c.usedBytes.toFloat() / budget).coerceIn(0f, 1f)
+                        Column(Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
+                            androidx.compose.material3.LinearProgressIndicator(
+                                progress = { fraction }, modifier = Modifier.fillMaxWidth(),
+                            )
+                            val remaining = (budget - c.usedBytes).coerceAtLeast(0)
+                            val free = android.text.format.Formatter.formatShortFileSize(androidx.compose.ui.platform.LocalContext.current, remaining)
+                            Text(stringResource(R.string.lib_remaining, free), style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                    androidx.compose.foundation.layout.FlowRow(
+                        Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp),
+                    ) {
                         listOf(0, 1, 5, 10, 20).forEach { gib ->
                             FilterChip(limit == gib, { vm.setDownloadLimit(gib) }, {
                                 Text(if (gib == 0) stringResource(R.string.lib_unlimited) else stringResource(R.string.lib_gib, gib))
-                            }, Modifier.padding(end = 6.dp))
+                            })
                         }
                     }
                 }
@@ -182,13 +199,21 @@ fun LibrarySectionScreen(contentPadding: PaddingValues, vm: LibrarySectionViewMo
                     }
                 }
                 val failed = c.pending.filter { it.second is app.musicflow.playback.download.DownloadProgress.Failed }
+                if (c.pending.size > 1) item {
+                    TextButton(onClick = { confirmCancel = true }) {
+                        Text(stringResource(R.string.lib_cancel_all, c.pending.size))
+                    }
+                }
                 if (failed.size > 1) item {
                     TextButton(onClick = { vm.retryFailed(failed.map { it.first }) }) {
                         Text(stringResource(R.string.lib_retry_all, failed.size))
                     }
                 }
                 items(c.pending, key = { "p" + it.first.id.value }) { (t, p) ->
-                    TrackRow(t, onClick = {}, trailing = {
+                    TrackRow(t, onClick = {
+                        if (p is app.musicflow.playback.download.DownloadProgress.Failed) vm.retryDownload(t)
+                        else vm.cancelDownload(t)
+                    }, trailing = {
                         when (p) {
                             is app.musicflow.playback.download.DownloadProgress.Failed -> TextButton(onClick = { vm.retryDownload(t) }) { Text(stringResource(R.string.lib_retry)) }
                             is app.musicflow.playback.download.DownloadProgress.Running -> p.fraction?.let { androidx.compose.material3.CircularProgressIndicator(progress = { it }, Modifier.size(24.dp), strokeWidth = 3.dp) }
@@ -198,6 +223,19 @@ fun LibrarySectionScreen(contentPadding: PaddingValues, vm: LibrarySectionViewMo
                         }
                         IconButton(onClick = { vm.cancelDownload(t) }) { Icon(Icons.Rounded.Close, stringResource(R.string.lib_cancel)) }
                     })
+                    val status = when (p) {
+                        is app.musicflow.playback.download.DownloadProgress.Running -> p.fraction?.let {
+                            stringResource(R.string.lib_downloading_percent, (it * 100).toInt())
+                        }
+                        app.musicflow.playback.download.DownloadProgress.WaitingForWifi -> stringResource(R.string.lib_download_wifi)
+                        app.musicflow.playback.download.DownloadProgress.Queued -> stringResource(R.string.lib_download_waiting)
+                        else -> null
+                    }
+                    if (status != null) Text(
+                        status, style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(start = 78.dp, end = 16.dp, bottom = 6.dp),
+                    )
                     (p as? app.musicflow.playback.download.DownloadProgress.Failed)?.let { f ->
                         Text(stringResource(R.string.lib_download_failed, if (f.error.cause is app.musicflow.playback.download.DownloadQuotaExceeded) stringResource(R.string.lib_limit_reached) else errorMessage(f.error)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(start = 78.dp, end = 16.dp, bottom = 6.dp))
                     }
@@ -218,6 +256,10 @@ fun LibrarySectionScreen(contentPadding: PaddingValues, vm: LibrarySectionViewMo
             }
         }
     }
+    if (confirmCancel) ConfirmDialog(
+        stringResource(R.string.lib_stop_queue), stringResource(R.string.lib_stop_queue_body),
+        stringResource(R.string.lib_stop_queue), { confirmCancel = false }, vm::cancelAllDownloads,
+    )
     if (confirmClear && vm.section == LibrarySection.DOWNLOADS) ConfirmDialog(stringResource(R.string.lib_downloads_delete_all), stringResource(R.string.lib_downloads_delete_all_body), stringResource(R.string.lib_delete), { confirmClear = false }, { vm.deleteAllDownloads() })
     else if (confirmClear) ConfirmDialog(stringResource(R.string.lib_clear_history), stringResource(R.string.lib_clear_history_body), stringResource(R.string.lib_clear), { confirmClear = false }, vm::clearHistory)
 }

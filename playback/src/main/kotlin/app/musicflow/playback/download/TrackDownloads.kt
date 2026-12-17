@@ -19,10 +19,12 @@ import app.musicflow.data.providers.registry.ProviderRegistry
 import app.musicflow.data.repositories.SettingsRepository
 import app.musicflow.playback.stream.PlaybackDataSources
 import dagger.hilt.android.qualifiers.ApplicationContext
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -130,7 +132,9 @@ class TrackDownloads internal constructor(
             val ok = { s: app.musicflow.core.model.NetworkStatus -> s.isConnected && (!wifiOnly || !s.isMetered) }
             if (!ok(connectivity.status.value)) {
                 onWait()
-                connectivity.status.first { ok(it) }
+                kotlinx.coroutines.flow.combine(connectivity.status, settings.settings) { net, prefs ->
+                    net.isConnected && (!prefs.downloadWifiOnly || !net.isMetered)
+                }.first { it }
             }
         },
         onWork = { DownloadService.start(context) },
@@ -144,7 +148,7 @@ class TrackDownloads internal constructor(
     val state: StateFlow<DownloadsState> = _state.asStateFlow()
     private val order = ArrayDeque<Track>()
     private var worker: Job? = null
-    @Volatile private var cancelled: String? = null
+    private var activeId: String? = null
     private val pendingTracks = java.util.concurrent.ConcurrentHashMap<String, Track>()
 
     /** The track behind a queued, running or failed download. */
@@ -161,7 +165,7 @@ class TrackDownloads internal constructor(
     fun localStream(id: MediaId): ResolvedStream? {
         val d = state.value.done[id.value] ?: return null
         val f = File(dir, d.file)
-        if (!f.exists()) return null
+        if (f.length() != d.bytes) return null
         return ResolvedStream(
             mediaId = id, url = Uri.fromFile(f).toString(), mimeType = d.mimeType, codec = d.codec,
             bitrateKbps = d.bitrateKbps, sampleRateHz = d.sampleRateHz, expiresAtMillis = null,
@@ -170,21 +174,33 @@ class TrackDownloads internal constructor(
     }
 
     /** Adds tracks to the download queue (already downloaded or queued ones are skipped). */
-    fun download(tracks: List<Track>) {
+    fun download(tracks: List<Track>): Int = synchronized(order) {
         val s = state.value
         val todo = tracks.distinctBy { it.id }.filter { canDownload(it) && it.id.value !in s.done && s.pending[it.id.value].let { p -> p == null || p is DownloadProgress.Failed } }
-        if (todo.isEmpty()) return
+        if (todo.isEmpty()) return 0
         todo.forEach { pendingTracks[it.id.value] = it }
-        synchronized(order) { order.addAll(todo) }
+        order.addAll(todo)
         _state.update { st -> st.copy(pending = st.pending + todo.associate { it.id.value to DownloadProgress.Queued }) }
-        startWorker()
+        if (!isBusy(s)) onWork()
+        startNext()
+        todo.size
     }
 
     /** Stops a queued or running download, or forgets a failed one. */
-    fun cancel(id: MediaId) {
-        synchronized(order) { order.removeAll { it.id == id } }
-        if (state.value.pending[id.value] is DownloadProgress.Running) cancelled = id.value
+    fun cancel(id: MediaId) = synchronized(order) {
+        order.removeAll { it.id == id }
+        pendingTracks.remove(id.value)
         _state.update { it.copy(pending = it.pending - id.value) }
+        if (activeId == id.value) worker?.cancel()
+        Unit
+    }
+
+    fun cancelAll() = synchronized(order) {
+        order.clear()
+        pendingTracks.clear()
+        _state.update { it.copy(pending = emptyMap()) }
+        worker?.cancel()
+        Unit
     }
 
     suspend fun delete(id: MediaId) = lock.withLock {
@@ -199,50 +215,77 @@ class TrackDownloads internal constructor(
     }
 
     suspend fun deleteAll() = lock.withLock {
-        synchronized(order) { order.clear() }
-        _state.value.pending.keys.forEach { cancelled = it }
-        withContext(Dispatchers.IO) { dir.listFiles()?.filter { it.name != index.name }?.forEach { it.delete() } }
+        cancelAll()
+        val saved = state.value.done.values
+        withContext(Dispatchers.IO) {
+            saved.forEach { d ->
+                File(dir, d.file).delete()
+                d.artworkFile?.let { File(dir, it).delete() }
+            }
+        }
         save(emptyMap())
-        _state.value = DownloadsState()
+        _state.update { it.copy(done = emptyMap()) }
     }
 
     /** Downloads are queued or running (the download service stays up while this is true). */
     fun isBusy(s: DownloadsState = state.value) = s.pending.values.any { it is DownloadProgress.Queued || it is DownloadProgress.Running }
 
-    private fun startWorker() {
-        if (worker?.isActive == true) return
-        onWork()
-        worker = scope.launch(Dispatchers.IO) {
-            while (true) {
-                val next = synchronized(order) { order.firstOrNull() } ?: break
+    // Called under the queue monitor. A cancelled request finishes cleaning its files
+    // before a replacement with the same ID can start.
+    private fun startNext() {
+        if (worker != null || order.isEmpty() || !scope.isActive) return
+        val next = order.removeFirst()
+        val id = next.id.value
+        activeId = id
+        val job = scope.launch(Dispatchers.IO, start = CoroutineStart.LAZY) {
+            try {
+                var waited = false
                 awaitNetwork {
-                    _state.update { st -> st.copy(pending = st.pending.mapValues { (_, p) -> if (p is DownloadProgress.Queued) DownloadProgress.WaitingForWifi else p }) }
+                    waited = true
+                    _state.update { st -> st.copy(pending = st.pending.mapValues { (_, p) ->
+                        if (p is DownloadProgress.Queued) DownloadProgress.WaitingForWifi else p
+                    }) }
                 }
-                _state.update { st -> st.copy(pending = st.pending.mapValues { (_, p) -> if (p is DownloadProgress.WaitingForWifi) DownloadProgress.Queued else p }) }
-                synchronized(order) { order.remove(next) }
-                if (state.value.pending[next.id.value] == null) continue // cancelled while queued
-                runCatching { downloadOne(next) }.onFailure { e ->
-                    if (e is CancellationException && cancelled != next.id.value) throw e
-                    if (cancelled == next.id.value) {
-                        cancelled = null
-                        diagnostics.i("download", "Cancelled ${next.id}")
-                    } else {
-                        val error = when (e) {
-                            is DownloadQuotaExceeded -> ProviderError.Unknown("Download limit", e)
-                            is ProviderError -> e
-                            else -> defaultClassify(e)
-                        }
-                        diagnostics.w("download", "Failed ${next.id}: ${error.message}")
-                        _state.update { it.copy(pending = it.pending + (next.id.value to DownloadProgress.Failed(error))) }
-                    }
+                ensureActive()
+                _state.update { st -> st.copy(pending = st.pending.mapValues { (_, p) ->
+                    if (p is DownloadProgress.WaitingForWifi) DownloadProgress.Queued else p
+                }) }
+                if (waited) onWork()
+                downloadOne(next)
+            } catch (e: Exception) {
+                ensureActive()
+                val error = when (e) {
+                    is DownloadQuotaExceeded -> ProviderError.Unknown("Download limit", e)
+                    is ProviderError -> e
+                    else -> defaultClassify(e)
                 }
+                diagnostics.w("download", "Failed $id: ${error.message}")
+                report(id, DownloadProgress.Failed(error))
             }
+        }
+        worker = job
+        job.invokeOnCompletion {
+            synchronized(order) {
+                activeId = null
+                worker = null
+                if (id !in state.value.pending) pendingTracks.remove(id)
+                startNext()
+            }
+        }
+        job.start()
+    }
+
+    private suspend fun report(id: String, progress: DownloadProgress) {
+        val context = kotlin.coroutines.coroutineContext
+        synchronized(order) {
+            context.ensureActive()
+            _state.update { it.copy(pending = it.pending + (id to progress)) }
         }
     }
 
     private suspend fun downloadOne(track: Track) {
         val id = track.id
-        _state.update { it.copy(pending = it.pending + (id.value to DownloadProgress.Running(null))) }
+        report(id.value, DownloadProgress.Running(null))
         val limit = limitBytes()
         val remaining = if (limit == 0L) Long.MAX_VALUE else limit - state.value.usedBytes
         if (remaining <= 0) throw DownloadQuotaExceeded()
@@ -267,7 +310,6 @@ class TrackDownloads internal constructor(
                 val buf = ByteArray(64 * 1024)
                 var lastReport = 0L
                 while (true) {
-                    if (cancelled == id.value) throw CancellationException("cancelled")
                     kotlin.coroutines.coroutineContext.ensureActive()
                     val n = source.read(buf, 0, buf.size)
                     if (n == C.RESULT_END_OF_INPUT) break
@@ -277,10 +319,11 @@ class TrackDownloads internal constructor(
                     if (written - lastReport > 256 * 1024) {
                         lastReport = written
                         val fraction = length?.takeIf { it > 0 }?.let { (written.toFloat() / it).coerceIn(0f, 1f) }
-                        _state.update { it.copy(pending = it.pending + (id.value to DownloadProgress.Running(fraction))) }
+                        report(id.value, DownloadProgress.Running(fraction))
                     }
                 }
             }
+            kotlin.coroutines.coroutineContext.ensureActive()
             if (written == 0L) throw ProviderError.Unavailable("The source sent no audio")
             if (length != null && length > 0 && written < length) throw ProviderError.Network("Download interrupted ($written of $length bytes)")
         } catch (t: Throwable) {
@@ -299,10 +342,28 @@ class TrackDownloads internal constructor(
             bitrateKbps = stream.bitrateKbps, sampleRateHz = stream.sampleRateHz, loudnessLufs = stream.loudnessLufs,
             artworkFile = artwork, addedAt = clock(),
         )
-        lock.withLock {
-            if (state.value.pending[id.value] == null) { file.delete(); artwork?.let { File(dir, it).delete() }; return } // cancelled meanwhile
-            save(_state.value.done + (id.value to record)) // on disk before it is announced
-            _state.update { it.copy(done = it.done + (id.value to record), pending = it.pending - id.value) }
+        val context = kotlin.coroutines.coroutineContext
+        var committed = false
+        try {
+            withContext(NonCancellable) {
+                lock.withLock {
+                    context.ensureActive()
+                    val old = state.value.done
+                    save(old + (id.value to record))
+                    synchronized(order) {
+                        if (context.isActive) {
+                            committed = true
+                            _state.update { it.copy(done = it.done + (id.value to record), pending = it.pending - id.value) }
+                        }
+                    }
+                    if (!committed) save(old)
+                }
+            }
+        } finally {
+            if (!committed) {
+                file.delete()
+                artwork?.let { File(dir, it).delete() }
+            }
         }
         diagnostics.i("download", "Saved ${track.title} (${id}) · ${stream.describe()} · ${written / 1024} KB")
     }
@@ -312,7 +373,13 @@ class TrackDownloads internal constructor(
         val url = track.artworkUrl?.takeIf { it.startsWith("https://") } ?: return null
         client.newCall(Request.Builder().url(url).build()).execute().use { r ->
             if (!r.isSuccessful) return null
-            val bytes = r.body?.bytes()?.takeIf { it.isNotEmpty() && it.size <= 2 * 1024 * 1024 } ?: return null
+            val body = r.body ?: return null
+            val limit = 2 * 1024 * 1024L
+            if (body.contentLength() > limit) return null
+            val source = body.source()
+            if (source.request(limit + 1)) return null
+            val bytes = source.readByteArray()
+            if (bytes.isEmpty()) return null
             val f = File(dir, "$name.art")
             f.writeBytes(bytes)
             return f.name
@@ -322,7 +389,7 @@ class TrackDownloads internal constructor(
     private fun load(): Map<String, DownloadedTrack> = runCatching {
         if (!index.exists()) return emptyMap()
         json.decodeFromString(ListSerializer(DownloadedTrack.serializer()), index.readText())
-            .filter { File(dir, it.file).exists() }
+            .filter { it.bytes > 0 && File(dir, it.file).length() == it.bytes }
             .associateBy { it.track.id.value }
     }.onFailure { diagnostics.w("download", "Download list unreadable: ${it.message}") }.getOrDefault(emptyMap())
 

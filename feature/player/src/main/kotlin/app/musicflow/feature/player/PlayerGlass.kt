@@ -39,6 +39,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -105,13 +109,22 @@ internal fun LyricsPanel(vm: PlayerViewModel, onClose: () -> Unit) {
                 when (val l = lyrics) {
                     LyricsState.Idle, LyricsState.Loading -> CircularProgressIndicator(color = Color.White)
                     LyricsState.NotFound -> MessageState(stringResource(R.string.player_no_lyrics))
-                    is LyricsState.Failed -> MessageState(stringResource(R.string.player_lyrics_failed), body = errorMessage(l.error))
+                    is LyricsState.Failed -> MessageState(
+                        stringResource(R.string.player_lyrics_failed), body = errorMessage(l.error),
+                        actionLabel = stringResource(R.string.player_retry_lyrics),
+                        onAction = { state.current?.let(vm::loadLyrics) },
+                    )
                     is LyricsState.Loaded -> {
                         val synced = l.lyrics.synced
-                        if (synced != null) {
+                        if (!synced.isNullOrEmpty()) {
                             val current = synced.indexOfLast { it.timeMs <= progress.positionMs }
                             val list = rememberLazyListState()
-                            LaunchedEffect(current) { if (current >= 0) list.animateScrollToItem((current - 2).coerceAtLeast(0)) }
+                            var follow by remember(track?.id) { mutableStateOf(true) }
+                            val dragging by list.interactionSource.collectIsDraggedAsState()
+                            LaunchedEffect(dragging) { if (dragging) follow = false }
+                            LaunchedEffect(current, follow, dragging) {
+                                if (follow && !dragging) list.animateScrollToItem((current - 2).coerceAtLeast(0))
+                            }
                             LazyColumn(state = list, contentPadding = PaddingValues(vertical = 120.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                                 itemsIndexed(synced) { i, line ->
                                     Text(
@@ -120,10 +133,14 @@ internal fun LyricsPanel(vm: PlayerViewModel, onClose: () -> Unit) {
                                         fontWeight = if (i == current) FontWeight.Bold else FontWeight.Medium,
                                         color = if (i == current) Color.White else Color.White.copy(alpha = 0.5f),
                                         textAlign = TextAlign.Center,
-                                        modifier = Modifier.fillMaxWidth().clickable { vm.seek(line.timeMs) }.padding(vertical = 9.dp),
+                                        modifier = Modifier.fillMaxWidth().clickable { vm.seek(line.timeMs); follow = true }.padding(vertical = 9.dp),
                                     )
                                 }
                             }
+                            if (!follow) androidx.compose.material3.FilledTonalButton(
+                                onClick = { follow = true },
+                                modifier = Modifier.align(Alignment.BottomCenter),
+                            ) { Text(stringResource(R.string.player_follow)) }
                         } else {
                             Text(
                                 l.lyrics.plain.orEmpty(), style = MaterialTheme.typography.titleMedium, color = Color.White, textAlign = TextAlign.Center,

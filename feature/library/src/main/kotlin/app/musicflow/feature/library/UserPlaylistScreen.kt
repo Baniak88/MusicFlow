@@ -18,11 +18,24 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.DragHandle
+import app.musicflow.core.designsystem.component.ReorderHandle
 import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.DownloadDone
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Shuffle
+import androidx.compose.material.icons.automirrored.rounded.QueueMusic
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.ui.Alignment
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -56,20 +69,19 @@ fun UserPlaylistScreen(contentPadding: PaddingValues, vm: UserPlaylistViewModel 
     val original by vm.entries.collectAsStateWithLifecycle()
     var query by rememberSaveable { mutableStateOf("") }
     var sort by rememberSaveable { mutableStateOf(PlaylistOrder.MANUAL) }
-    var selected by remember { mutableStateOf(emptySet<Long>()) }
+    val selectionSaver = remember {
+        androidx.compose.runtime.saveable.Saver<Set<Long>, LongArray>(
+            save = { it.toLongArray() }, restore = { it.toSet() },
+        )
+    }
+    var selected by rememberSaveable(stateSaver = selectionSaver) { mutableStateOf(emptySet<Long>()) }
     var confirm by remember { mutableStateOf(false) }
     val undoCount by vm.undoCount.collectAsStateWithLifecycle()
     val ranks = if (sort == PlaylistOrder.PLAYS) vm.playRank.collectAsStateWithLifecycle().value else emptyMap()
     val entries = remember(original, query, sort, ranks) {
-        val words = query.lowercase().trim().split(Regex("\\s+"))
+        val matches = TextMatching.libraryFilter(query)
         val filtered = if (query.isBlank()) original else original.filter {
-            val text = "${it.track.title} ${it.track.artistLine}".lowercase()
-            val normalized = TextMatching.normalize(text)
-            words.all { word ->
-                text.contains(word) || TextMatching.normalize(word).let { key ->
-                    key.isNotEmpty() && normalized.contains(key)
-                }
-            }
+            matches("${it.track.title} ${it.track.artistLine} ${it.track.album?.title.orEmpty()}")
         }
         when (sort) {
             PlaylistOrder.MANUAL -> filtered
@@ -79,14 +91,21 @@ fun UserPlaylistScreen(contentPadding: PaddingValues, vm: UserPlaylistViewModel 
             PlaylistOrder.NEWEST -> filtered.sortedByDescending { it.addedAt }
         }
     }
-    val picked = entries.filter { it.entryId in selected }
+    val picked = remember(entries, selected) { entries.filter { it.entryId in selected } }
     val selecting = picked.isNotEmpty()
     val group = if (selecting) picked else entries
     val canDrag = !selecting && sort == PlaylistOrder.MANUAL && query.isBlank()
     fun toggle(id: Long) {
         selected = if (id in selected) selected - id else selected + id
     }
-    BackHandler(selecting) { selected = emptySet() }
+    fun back() {
+        when {
+            selecting -> selected = emptySet()
+            query.isNotEmpty() -> query = ""
+            else -> nav.back()
+        }
+    }
+    BackHandler(selecting || query.isNotEmpty()) { back() }
     var overflow by rememberSaveable { mutableStateOf(false) }
     var rename by rememberSaveable { mutableStateOf(false) }
     var delete by rememberSaveable { mutableStateOf(false) }
@@ -102,23 +121,50 @@ fun UserPlaylistScreen(contentPadding: PaddingValues, vm: UserPlaylistViewModel 
     }
     val name = playlist?.name.orEmpty()
 
-    androidx.compose.foundation.layout.Column(Modifier.fillMaxSize()) {
+    val (onDownload, allDownloaded) = rememberListDownload(group.map { it.track })
+    Column(Modifier.fillMaxSize()) {
         if (selecting) {
-            Row(Modifier.padding(top = contentPadding.calculateTopPadding()).horizontalScroll(rememberScrollState())) {
-                TextButton(onClick = { selected = emptySet() }) { Text(stringResource(R.string.lib_cancel)) }
-                TextButton(onClick = { vm.playGroup(picked) }) { Text(stringResource(R.string.lib_play)) }
-                TextButton(onClick = { confirm = true }) { Text(stringResource(R.string.lib_remove_count, picked.size)) }
+            Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
+                Column(Modifier.statusBarsPadding().padding(horizontal = 8.dp)) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        TextButton(onClick = { selected = emptySet() }) { Text(stringResource(R.string.lib_cancel)) }
+                        Text(
+                            name, modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
+                            style = MaterialTheme.typography.titleMedium, maxLines = 1,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                        )
+                        TextButton(onClick = { confirm = true }) {
+                            Text(stringResource(R.string.lib_remove_count, picked.size), color = MaterialTheme.colorScheme.error)
+                        }
+                    }
+                    Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
+                        androidx.compose.material3.FilledIconButton(onClick = { vm.playGroup(picked) }) {
+                            Icon(Icons.Rounded.PlayArrow, stringResource(R.string.lib_play))
+                        }
+                        IconButton(onClick = { vm.playGroup(picked, shuffle = true) }) {
+                            Icon(Icons.Rounded.Shuffle, stringResource(R.string.lib_shuffle))
+                        }
+                        IconButton(onClick = { vm.enqueue(picked); selected = emptySet() }) {
+                            Icon(Icons.AutoMirrored.Rounded.QueueMusic, stringResource(R.string.lib_add_to_queue))
+                        }
+                        onDownload?.let {
+                            IconButton(onClick = it, enabled = !allDownloaded) {
+                                Icon(if (allDownloaded) Icons.Rounded.DownloadDone else Icons.Rounded.Download,
+                                    stringResource(if (allDownloaded) R.string.lib_all_downloaded else R.string.lib_download_all))
+                            }
+                        }
+                    }
+                }
             }
         }
         LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding() + 16.dp)) {
-            item(key = "header") {
-                val (onDownload, allDownloaded) = rememberListDownload(group.map { it.track })
+            if (!selecting) item(key = "header") {
                 CollectionHeader(
                     onDownload = onDownload, allDownloaded = allDownloaded,
                     title = name,
-                    subtitle = if (selecting) stringResource(R.string.lib_selected_count, picked.size) else trackCount(entries.size),
+                    subtitle = trackCount(entries.size),
                     artworkUrl = entries.firstOrNull()?.track?.artworkUrl,
-                    onBack = nav::back,
+                    onBack = ::back,
                     onPlay = if (entries.isNotEmpty()) ({ vm.playGroup(group) }) else null,
                     onShuffle = if (entries.isNotEmpty()) ({ vm.playGroup(group, shuffle = true) }) else null,
                     actions = {
@@ -145,6 +191,12 @@ fun UserPlaylistScreen(contentPadding: PaddingValues, vm: UserPlaylistViewModel 
                 OutlinedTextField(
                     value = query, onValueChange = { query = it; selected = emptySet() },
                     label = { Text(stringResource(R.string.lib_filter)) }, singleLine = true,
+                    leadingIcon = { Icon(Icons.Rounded.Search, null) },
+                    trailingIcon = {
+                        if (query.isNotEmpty()) IconButton(onClick = { query = ""; selected = emptySet() }) {
+                            Icon(Icons.Rounded.Close, stringResource(R.string.lib_clear_filter))
+                        }
+                    },
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                 )
                 Row(Modifier.horizontalScroll(rememberScrollState())) {
@@ -160,8 +212,11 @@ fun UserPlaylistScreen(contentPadding: PaddingValues, vm: UserPlaylistViewModel 
                             }
                         }
                     }
-                    TextButton(enabled = entries.isNotEmpty(), onClick = { selected = entries.map { it.entryId }.toSet() }) {
-                        Text(stringResource(R.string.lib_select_all))
+                    val allSelected = selecting && picked.size == entries.size
+                    TextButton(enabled = entries.isNotEmpty(), onClick = {
+                        selected = if (allSelected) emptySet() else entries.map { it.entryId }.toSet()
+                    }) {
+                        Text(stringResource(if (allSelected) R.string.lib_deselect_all else R.string.lib_select_all))
                     }
                     if (query.isBlank()) {
                         val duplicates = remember(original) {
@@ -176,13 +231,16 @@ fun UserPlaylistScreen(contentPadding: PaddingValues, vm: UserPlaylistViewModel 
             }
             if (entries.isEmpty() && original.isNotEmpty()) item { MessageState(stringResource(R.string.lib_no_results)) }
             if (original.isEmpty()) item(key = "empty") { MessageState(stringResource(R.string.lib_empty_playlist), body = stringResource(R.string.lib_empty_playlist_body)) }
-            items(entries, key = { it.entryId }) { entry ->
+            itemsIndexed(entries, key = { _, entry -> entry.entryId }) { index, entry ->
                 ReorderableItem(reorderState, key = entry.entryId) { isDragging ->
                     val elevation by animateDpAsState(if (isDragging) 8.dp else 0.dp, label = "drag")
                     Surface(shadowElevation = elevation, color = MaterialTheme.colorScheme.background) {
                         TrackRow(
                             entry.track,
-                            onClick = { if (selecting) toggle(entry.entryId) else vm.playGroup(entries, entries.indexOf(entry)) },
+                            modifier = Modifier.semantics {
+                                if (selecting) this.selected = entry.entryId in selected
+                            },
+                            onClick = { if (selecting) toggle(entry.entryId) else vm.playGroup(entries, index) },
                             onLongClick = { toggle(entry.entryId) },
                             // Removing is in the ⋯ menu (with Undo), not a button in the row, so it is never accidental.
                             onMore = if (selecting) null else ({
@@ -192,9 +250,15 @@ fun UserPlaylistScreen(contentPadding: PaddingValues, vm: UserPlaylistViewModel 
                                 menu.open(entry.track, action)
                             }),
                             trailing = {
-                                if (selecting) Checkbox(entry.entryId in selected, { toggle(entry.entryId) })
-                                else if (canDrag) IconButton(onClick = {}, modifier = Modifier.draggableHandle(onDragStopped = { vm.commitOrder() })) {
-                                    Icon(Icons.Rounded.DragHandle, stringResource(R.string.lib_reorder))
+                                if (selecting) Checkbox(
+                                    entry.entryId in selected, onCheckedChange = null, modifier = Modifier.padding(start = 14.dp),
+                                )
+                                else if (canDrag) ReorderHandle(
+                                    index, entries.size, stringResource(R.string.lib_reorder),
+                                    Modifier.draggableHandle(onDragStopped = { vm.commitOrder() }),
+                                ) { to ->
+                                    vm.move(index, to)
+                                    vm.commitOrder()
                                 }
                             },
                         )
@@ -213,7 +277,7 @@ fun UserPlaylistScreen(contentPadding: PaddingValues, vm: UserPlaylistViewModel 
     }
     if (rename) TextInputDialog(stringResource(R.string.lib_rename), initial = name, confirm = stringResource(R.string.lib_save), label = stringResource(R.string.lib_name), onDismiss = { rename = false }, onConfirm = vm::rename)
     if (delete) ConfirmDialog(stringResource(R.string.lib_delete_q), stringResource(R.string.lib_delete_body, name), stringResource(R.string.lib_delete), onDismiss = { delete = false }) {
-        vm.delete(); nav.back()
+        vm.delete { nav.back() }
     }
 }
 

@@ -13,9 +13,10 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.ensureActive
@@ -27,6 +28,7 @@ data class ResultsState(
     val items: List<MediaItemSummary> = emptyList(),
     val loading: Boolean = false,
     val loadingMore: Boolean = false,
+    val pageError: Throwable? = null,
     val error: Throwable? = null,
     val nextPageToken: String? = null,
     val correctedQuery: String? = null,
@@ -48,20 +50,37 @@ class SearchViewModel @Inject constructor(
 
     val history: StateFlow<List<String>> = repo.history.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    /** Suggestions are debounced (300 ms) so typing does not fire a request per keystroke. */
-    val suggestions: StateFlow<List<String>> = input
-        .debounce(300)
-        .distinctUntilChanged()
-        .mapLatest { q -> if (q.length < 2) emptyList() else app.musicflow.core.common.runCatchingCancellable { repo.suggestions(q, _results.value.source) }.getOrDefault(emptyList()) }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
-
     private val _results = MutableStateFlow(ResultsState())
     val results: StateFlow<ResultsState> = _results
     private var searchJob: Job? = null
+    private var pageJob: Job? = null
+    private val loadedTokens = mutableSetOf<String>()
+
+    // Immediately hide the previous prefix. Delay only the new lookup, never cancellation.
+    val suggestions = combine(input, submitted, results.map { it.source }.distinctUntilChanged()) { text, sent, source ->
+        (if (sent) "" else text.trim()) to source
+    }.distinctUntilChanged().flatMapLatest { (prefix, source) ->
+        kotlinx.coroutines.flow.flow {
+            emit(emptyList<String>())
+            if (prefix.length >= 2) {
+                kotlinx.coroutines.delay(300)
+                emit(app.musicflow.core.common.runCatchingCancellable { repo.suggestions(prefix, source) }.getOrDefault(emptyList()))
+            }
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000, 0), emptyList())
+
+    private fun cancelRequests() {
+        searchJob?.cancel()
+        pageJob?.cancel()
+        loadedTokens.clear()
+    }
 
     fun onInput(text: String) {
         input.value = text
-        if (submitted.value && text != _results.value.query) submitted.value = false
+        if (submitted.value && text != _results.value.query) {
+            cancelRequests()
+            submitted.value = false
+        }
     }
 
     fun submit(query: String = input.value, filter: SearchFilter = _results.value.filter, source: String? = _results.value.source) {
@@ -69,7 +88,7 @@ class SearchViewModel @Inject constructor(
         if (q.isEmpty()) return
         input.value = q
         submitted.value = true
-        searchJob?.cancel()
+        cancelRequests()
         _results.value = ResultsState(query = q, filter = filter, loading = true, source = source)
         searchJob = viewModelScope.launch {
             repo.recordQuery(q)
@@ -95,20 +114,30 @@ class SearchViewModel @Inject constructor(
         val s = _results.value
         val token = s.nextPageToken ?: return
         if (s.loading || s.loadingMore) return
-        _results.value = s.copy(loadingMore = true)
-        viewModelScope.launch {
-            app.musicflow.core.common.runCatchingCancellable { repo.search(s.query, s.filter, token, s.source) }
-                .onSuccess { page ->
-                    val cur = _results.value
-                    if (cur.query == s.query && cur.filter == s.filter && cur.source == s.source) {
-                        _results.value = cur.copy(items = cur.items + SearchRepository.dedupe(cur.items, page.items), nextPageToken = page.nextPageToken, loadingMore = false)
-                    }
-                }
-                .onFailure { _results.value = _results.value.copy(loadingMore = false, nextPageToken = null) }
+        _results.value = s.copy(loadingMore = true, pageError = null)
+        pageJob = viewModelScope.launch {
+            val result = app.musicflow.core.common.runCatchingCancellable { repo.search(s.query, s.filter, token, s.source) }
+            coroutineContext.ensureActive()
+            _results.value = result.fold(
+                onSuccess = { page ->
+                    loadedTokens.add(token)
+                    s.copy(
+                        items = s.items + SearchRepository.dedupe(s.items, page.items),
+                        nextPageToken = page.nextPageToken?.takeUnless { it.isBlank() || it in loadedTokens },
+                        pageError = null,
+                    )
+                },
+                onFailure = { s.copy(pageError = it) },
+            )
         }
     }
 
-    fun clear() { input.value = ""; submitted.value = false }
+    fun clear() {
+        cancelRequests()
+        input.value = ""
+        submitted.value = false
+        _results.value = ResultsState(source = _results.value.source)
+    }
     fun deleteHistory(q: String) = viewModelScope.launch { repo.deleteQuery(q) }
     fun clearHistory() = viewModelScope.launch { repo.clearHistory() }
 

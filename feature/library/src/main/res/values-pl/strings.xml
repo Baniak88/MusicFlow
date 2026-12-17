@@ -152,4 +152,16 @@
     <string name="lib_fallback_help">Gdy utwór nie zagra, najpierw sprawdź to źródło online, jeśli jest dostępne. Kopie lokalne nadal mają pierwszeństwo.</string>
     <string name="lib_auto">Automatycznie</string>
     <string name="lib_undo_latest">Cofnij ostatnie usunięcie (%1$d)</string>
+    <string name="lib_clear_filter">Wyczyść wyszukiwanie na playliście</string>
+    <string name="lib_already_queued">Te utwory są już pobrane lub czekają w kolejce.</string>
+    <string name="lib_group_queued">Dodano do kolejki: %1$d</string>
+    <string name="lib_remaining">W ramach limitu pozostało %1$s</string>
+    <string name="lib_cancel_all">Wyczyść kolejkę pobierania (%1$d)</string>
+    <string name="lib_stop_queue">Wyczyść kolejkę pobierania</string>
+    <string name="lib_stop_queue_body">Anulujesz trwające i oczekujące pobrania oraz usuniesz komunikaty o błędach. Pobrane utwory zostaną na urządzeniu.</string>
+    <string name="lib_library_search">Szukaj w bibliotece</string>
+    <string name="lib_close_search">Zamknij wyszukiwanie w bibliotece</string>
+    <string name="lib_deselect_all">Odznacz wszystkie</string>
+    <string name="lib_clear_query">Wyczyść wyszukiwanie</string>
+    <string name="lib_no_library_match">Brak wyników w bibliotece</string>
 </resources>

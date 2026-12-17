@@ -16,6 +16,14 @@ class TextMatchingTest {
             .isEqualTo(TextMatching.trackKey("levels", "AVICII"))
     }
 
+    @Test fun librarySearchMatchesPolishLettersAndPreservesVersionNames() {
+        val matches = TextMatching.libraryFilter("  lodz   REMIX  ")
+        assertThat(matches("Remix – Łódź feat. Michał")).isTrue()
+        assertThat(matches("Łódź (Official Audio)")).isFalse()
+        assertThat(TextMatching.libraryFilter("zolc")("Żółć")).isTrue()
+        assertThat(TextMatching.libraryFilter("♪")("Track")).isFalse()
+    }
+
     @Test fun levenshteinDistance() {
         assertThat(TextMatching.levenshtein("kitten", "sitting")).isEqualTo(3)
         assertThat(TextMatching.levenshtein("", "abc")).isEqualTo(3)

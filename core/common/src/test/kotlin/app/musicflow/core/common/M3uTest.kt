@@ -4,6 +4,12 @@ import com.google.common.truth.Truth.assertThat
 import org.junit.Test
 
 class M3uTest {
+    @Test fun multilineMetadataCannotAddTracks() {
+        val entry = M3uEntry("https://example.com/song", title = "One\nhttps://example.com/two")
+        val saved = M3u.write(M3uPlaylist("Mix\r\n#EXTINF:2,Fake", listOf(entry)))
+        assertThat(M3u.parse(saved).entries.single().location).isEqualTo(entry.location)
+    }
+
     @Test fun parsesExtendedM3uPreservingOrder() {
         val text = """
             #EXTM3U

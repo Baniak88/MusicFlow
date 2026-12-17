@@ -141,6 +141,34 @@ class RadioNetworksTest {
             .body((body ?: "").toResponseBody("text/plain".toMediaType())).build()
     }).build()
 
+    @Test fun openFmBackupKeepsIdentityAndRejectsNamesakes() = runBlocking {
+        val directory = OkHttpClient.Builder().addInterceptor { chain ->
+            val req = chain.request()
+            assertThat(req.url.queryParameter("countrycode")).isEqualTo("PL")
+            val body = """[
+                {"stationuuid":"1","name":"Kiss FM","countrycode":"UK","url":"https://kissfm.pl/foreign"},
+                {"stationuuid":"2","name":"Kiss FM","countrycode":"PL","url":"https://kissfm.pl.example.com/a"},
+                {"stationuuid":"3","name":"Meloradio Kielce","countrycode":"PL","url":"https://meloradio.pl/kielce"},
+                {"stationuuid":"4","name":"Meloradio","countrycode":"PL","url":"http://meloradio.pl/plain"},
+                {"stationuuid":"5","name":"Meloradio","countrycode":"PL","url":"https://meloradio.pl/broken","lastcheckok":0},
+                {"stationuuid":"6","name":"Meloradio","countrycode":"PL","url":"https://stream.eurozet.pl/melo"},
+                {"stationuuid":"7","name":"KISS FM","countrycode":"PL","url_resolved":"https://kissfm.pl/live"}
+            ]"""
+            Response.Builder().request(req).protocol(Protocol.HTTP_1_1).code(200).message("OK")
+                .body(body.toResponseBody("application/json".toMediaType())).build()
+        }.build()
+        val provider = RadioBrowserProvider(directory, DiagnosticsLog())
+        val id = MediaId("radio:hls/net/openfm/1")
+        val backup = provider.openFmBackup(id, "Meloradio")!!
+        assertThat(backup.mediaId).isEqualTo(id)
+        assertThat(backup.url).isEqualTo("https://stream.eurozet.pl/melo")
+        assertThat(backup.isHls).isFalse()
+        assertThat(backup.isLive).isTrue()
+        assertThat(provider.openFmBackup(id, "Radio Kiss FM")?.url).isEqualTo("https://kissfm.pl/live")
+        assertThat(provider.openFmBackup(id, "Radio Kiss FM Hits")).isNull()
+        assertThat(provider.openFmBackup(MediaId("radio:uuid"), "Meloradio")).isNull()
+    }
+
     @Test fun radioSearchAndPlaybackIncludeNetworks() = runBlocking {
         val provider = RadioBrowserProvider(client, DiagnosticsLog(), networks = RadioNetworks(client, DiagnosticsLog()))
         val found = provider.search("rmf fm", SearchFilter.ALL, null).items.filterIsInstance<MediaItemSummary.TrackItem>().map { it.track }

@@ -13,6 +13,9 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
@@ -357,23 +360,27 @@ private fun QualityLine(status: EngineStatus, onClick: () -> Unit) {
 
 @Composable
 private fun QualityDialog(vm: PlayerViewModel, onDismiss: () -> Unit) {
+    val network by vm.network.collectAsStateWithLifecycle()
     val active by vm.activeQuality.collectAsStateWithLifecycle()
     val status by vm.engineStatus.collectAsStateWithLifecycle()
     androidx.compose.material3.AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.player_quality)) },
         text = {
-            Column {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
                 Text(
-                    stringResource(if (vm.isMetered) R.string.player_quality_for_mobile else R.string.player_quality_for_wifi),
+                    stringResource(if (network.isMetered) R.string.player_quality_for_mobile else R.string.player_quality_for_wifi),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 app.musicflow.core.model.AudioQuality.entries.forEach { q ->
                     Row(
-                        Modifier.fillMaxWidth().clickable { vm.setQuality(q); onDismiss() }.padding(vertical = 10.dp),
+                        Modifier.fillMaxWidth().selectable(
+                            selected = q == active, role = androidx.compose.ui.semantics.Role.RadioButton,
+                            onClick = { vm.setQuality(q); onDismiss() },
+                        ).padding(vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        androidx.compose.material3.RadioButton(selected = q == active, onClick = { vm.setQuality(q); onDismiss() })
+                        androidx.compose.material3.RadioButton(selected = q == active, onClick = null)
                         Column(Modifier.padding(start = 8.dp)) {
                             Text(stringResource(qualityName(q)), style = MaterialTheme.typography.titleSmall)
                             Text(stringResource(qualityHint(q)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

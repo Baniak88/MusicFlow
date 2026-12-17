@@ -131,7 +131,7 @@ class SettingsViewModel @Inject constructor(
     fun backup(uri: Uri) = viewModelScope.launch {
         app.musicflow.core.common.runCatchingCancellable {
             val json = playlists.backup(library.favoriteTracks.first())
-            withContext(Dispatchers.IO) { context.contentResolver.openOutputStream(uri, "wt")?.use { it.write(json.toByteArray()) } }
+            withContext(Dispatchers.IO) { checkNotNull(context.contentResolver.openOutputStream(uri, "wt")) { "Cannot open output file" }.use { it.write(json.toByteArray()) } }
         }.onSuccess { _events.emit(SettingsEvent.Message(R.string.set_backup_done)) }.onFailure { _events.emit(SettingsEvent.Error(it)) }
     }
 
@@ -185,7 +185,7 @@ class DiagnosticsViewModel @Inject constructor(
     fun export(uri: Uri) = viewModelScope.launch {
         val ok = app.musicflow.core.common.runCatchingCancellable {
             val text = report()
-            withContext(Dispatchers.IO) { context.contentResolver.openOutputStream(uri, "wt")?.use { it.write(text.toByteArray()) } }
+            withContext(Dispatchers.IO) { checkNotNull(context.contentResolver.openOutputStream(uri, "wt")) { "Cannot open output file" }.use { it.write(text.toByteArray()) } }
         }.isSuccess
         _exported.emit(ok)
     }

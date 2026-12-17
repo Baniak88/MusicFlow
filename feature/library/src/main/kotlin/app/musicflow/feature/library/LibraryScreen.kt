@@ -28,6 +28,12 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.runtime.remember
+import androidx.activity.compose.BackHandler
+import app.musicflow.core.common.TextMatching
 import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Favorite
@@ -71,10 +77,31 @@ private enum class LibTab { PLAYLISTS, SONGS, ALBUMS, ARTISTS }
 fun LibraryScreen(contentPadding: PaddingValues, vm: LibraryViewModel = hiltViewModel()) {
     val nav = LocalNavigator.current
     val menu = LocalTrackMenu.current
-    val playlists by vm.playlists.collectAsStateWithLifecycle()
-    val favorites by vm.favorites.collectAsStateWithLifecycle()
-    val albums by vm.albums.collectAsStateWithLifecycle()
-    val artists by vm.artists.collectAsStateWithLifecycle()
+    val allPlaylists by vm.playlists.collectAsStateWithLifecycle()
+    val allFavorites by vm.favorites.collectAsStateWithLifecycle()
+    val allAlbums by vm.albums.collectAsStateWithLifecycle()
+    val allArtists by vm.artists.collectAsStateWithLifecycle()
+    var searching by rememberSaveable { mutableStateOf(false) }
+    var query by rememberSaveable { mutableStateOf("") }
+    val matches = remember(query) { TextMatching.libraryFilter(query) }
+    val filtering = query.isNotBlank()
+    val playlists = remember(allPlaylists, query) {
+        if (filtering) allPlaylists.filter { matches(it.name) } else allPlaylists
+    }
+    val favorites = remember(allFavorites, query) {
+        if (filtering) allFavorites.filter { matches("${it.title} ${it.artistLine} ${it.album?.title.orEmpty()}") } else allFavorites
+    }
+    val albums = remember(allAlbums, query) {
+        if (filtering) allAlbums.filter { matches("${it.title} ${it.artistLine}") } else allAlbums
+    }
+    val artists = remember(allArtists, query) {
+        if (filtering) allArtists.filter { matches(it.name) } else allArtists
+    }
+    fun closeSearch() {
+        searching = false
+        query = ""
+    }
+    BackHandler(searching) { closeSearch() }
     val busy by vm.busy.collectAsStateWithLifecycle()
     var tab by rememberSaveable { mutableStateOf(LibTab.PLAYLISTS) }
     var showCreate by rememberSaveable { mutableStateOf(false) }
@@ -90,6 +117,12 @@ fun LibraryScreen(contentPadding: PaddingValues, vm: LibraryViewModel = hiltView
         item {
             Row(Modifier.windowInsetsPadding(WindowInsets.statusBars).padding(start = 20.dp, end = 8.dp, top = 20.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.lib_title), style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f))
+                app.musicflow.core.designsystem.component.GlassIconButton(
+                    if (searching) Icons.Rounded.Close else Icons.Rounded.Search,
+                    stringResource(if (searching) R.string.lib_close_search else R.string.lib_library_search),
+                    { if (searching) closeSearch() else searching = true },
+                )
+                Spacer(Modifier.width(10.dp))
                 app.musicflow.core.designsystem.component.GlassIconButton(Icons.Rounded.Settings, stringResource(R.string.lib_settings), nav::openSettings)
                 Spacer(Modifier.width(10.dp))
                 Box {
@@ -103,7 +136,19 @@ fun LibraryScreen(contentPadding: PaddingValues, vm: LibraryViewModel = hiltView
             }
             if (busy) LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 16.dp))
         }
-        item {
+        if (searching) item(key = "filter") {
+            OutlinedTextField(
+                value = query, onValueChange = { query = it }, singleLine = true,
+                label = { Text(stringResource(R.string.lib_library_search)) },
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                trailingIcon = {
+                    if (query.isNotEmpty()) IconButton(onClick = { query = "" }) {
+                        Icon(Icons.Rounded.Close, stringResource(R.string.lib_clear_query))
+                    }
+                },
+            )
+        }
+        if (!searching) item {
             // Compact cards, two per row: a square icon tile (the accent for Liked songs) and the name.
             Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -120,22 +165,44 @@ fun LibraryScreen(contentPadding: PaddingValues, vm: LibraryViewModel = hiltView
                 }
             }
         }
-        item {
+        if (!filtering) item {
             app.musicflow.core.designsystem.component.ChipRow(
-                LibTab.entries.map { t -> stringResource(when (t) { LibTab.PLAYLISTS -> R.string.lib_playlists; LibTab.SONGS -> R.string.lib_songs; LibTab.ALBUMS -> R.string.lib_albums; LibTab.ARTISTS -> R.string.lib_artists }) },
+                LibTab.entries.map { stringResource(it.label()) },
                 LibTab.entries.indexOf(tab), { tab = LibTab.entries[it] },
                 Modifier.padding(top = 4.dp, bottom = 8.dp),
             )
         }
-        when (tab) {
-            LibTab.PLAYLISTS -> if (playlists.isEmpty()) item { MessageState(stringResource(R.string.lib_no_playlists), body = stringResource(R.string.lib_no_playlists_body), actionLabel = stringResource(R.string.lib_new_playlist), onAction = { showCreate = true }) }
-                else items(playlists, key = { "p${it.id}" }) { p -> EntityRow(p.name, trackCount(p.trackCount), p.artworkUrl) { nav.openUserPlaylist(p.id) } }
-            LibTab.SONGS -> if (favorites.isEmpty()) item { MessageState(stringResource(R.string.lib_no_favorites)) }
-                else items(favorites, key = { "f${it.id.value}" }) { t -> TrackRow(t, onClick = { vm.playFavoritesFrom(t) }, onMore = { menu.open(t) }) }
-            LibTab.ALBUMS -> if (albums.isEmpty()) item { MessageState(stringResource(R.string.lib_no_albums)) }
-                else items(albums, key = { "a${it.id.value}" }) { a -> EntityRow(a.title, a.artistLine, a.artworkUrl) { nav.openCollection(a.id) } }
-            LibTab.ARTISTS -> if (artists.isEmpty()) item { MessageState(stringResource(R.string.lib_no_artists)) }
-                else items(artists, key = { "r${it.id.value}" }) { a -> EntityRow(a.name, null, a.artworkUrl, circle = true) { nav.openArtist(a.id) } }
+        val groups = mapOf(
+            LibTab.PLAYLISTS to playlists.size, LibTab.SONGS to favorites.size,
+            LibTab.ALBUMS to albums.size, LibTab.ARTISTS to artists.size,
+        )
+        if (filtering && groups.values.all { it == 0 }) item { MessageState(stringResource(R.string.lib_no_library_match)) }
+        for ((section, count) in groups) {
+            if (filtering && count == 0 || !filtering && tab != section) continue
+            if (filtering) item(key = section.name) {
+                Text("${stringResource(section.label())} · $count", Modifier.padding(16.dp),
+                    color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleSmall)
+            }
+            when (section) {
+                LibTab.PLAYLISTS -> if (playlists.isEmpty()) item {
+                    MessageState(stringResource(R.string.lib_no_playlists), body = stringResource(R.string.lib_no_playlists_body),
+                        actionLabel = stringResource(R.string.lib_new_playlist), onAction = { showCreate = true })
+                } else items(playlists, key = { "p${it.id}" }) { p ->
+                    EntityRow(p.name, trackCount(p.trackCount), p.artworkUrl) { nav.openUserPlaylist(p.id) }
+                }
+                LibTab.SONGS -> if (favorites.isEmpty()) item { MessageState(stringResource(R.string.lib_no_favorites)) }
+                else items(favorites, key = { "f${it.id.value}" }) { t ->
+                    TrackRow(t, onClick = { vm.playFavoritesFrom(t, favorites) }, onMore = { menu.open(t) })
+                }
+                LibTab.ALBUMS -> if (albums.isEmpty()) item { MessageState(stringResource(R.string.lib_no_albums)) }
+                else items(albums, key = { "a${it.id.value}" }) { a ->
+                    EntityRow(a.title, a.artistLine, a.artworkUrl) { nav.openCollection(a.id) }
+                }
+                LibTab.ARTISTS -> if (artists.isEmpty()) item { MessageState(stringResource(R.string.lib_no_artists)) }
+                else items(artists, key = { "r${it.id.value}" }) { a ->
+                    EntityRow(a.name, null, a.artworkUrl, circle = true) { nav.openArtist(a.id) }
+                }
+            }
         }
     }
 
@@ -173,4 +240,11 @@ fun EntityRow(title: String, subtitle: String?, artwork: String?, circle: Boolea
             subtitle?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) }
         }
     }
+}
+
+private fun LibTab.label() = when (this) {
+    LibTab.PLAYLISTS -> R.string.lib_playlists
+    LibTab.SONGS -> R.string.lib_songs
+    LibTab.ALBUMS -> R.string.lib_albums
+    LibTab.ARTISTS -> R.string.lib_artists
 }

@@ -141,6 +141,8 @@ fun LibraryEventsEffect(events: Flow<LibraryEvent>, onOpenPlaylist: (Long) -> Un
                 is LibraryEvent.Failed -> resources.getString((e.error as? ProviderError)?.messageRes() ?: app.musicflow.core.designsystem.R.string.mf_error_unknown)
                 is LibraryEvent.Added -> if (e.result.added == 0 && e.result.duplicates.isNotEmpty()) resources.getString(R.string.lib_already_in_playlist, e.playlistName)
                     else resources.getString(R.string.lib_added_to, e.playlistName)
+                LibraryEvent.AlreadyQueued -> resources.getString(R.string.lib_already_queued)
+                is LibraryEvent.GroupQueued -> resources.getString(R.string.lib_group_queued, e.count)
                 LibraryEvent.Exported -> resources.getString(R.string.lib_exported)
                 is LibraryEvent.Queued -> resources.getString(if (e.next) R.string.lib_queued_next else R.string.lib_queued, e.title)
                 is LibraryEvent.OpenPlaylist -> { onOpenPlaylist(e.id); null }

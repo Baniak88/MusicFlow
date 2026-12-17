@@ -23,7 +23,12 @@
     <string name="player_sleep_timer">Wyłącznik czasowy</string>
     <string name="player_sleep_active">Zatrzymanie za około %1$d min</string>
     <string name="player_sleep_eot_active">Zatrzymanie po zakończeniu tego utworu</string>
-    <string name="player_minutes">%1$d minut</string>
+    <plurals name="player_minutes">
+        <item quantity="one">%1$d minuta</item>
+        <item quantity="few">%1$d minuty</item>
+        <item quantity="many">%1$d minut</item>
+        <item quantity="other">%1$d minuty</item>
+    </plurals>
     <string name="player_end_of_track">Koniec utworu</string>
     <string name="player_turn_off">Wyłącz</string>
     <string name="player_close">Zamknij</string>
@@ -64,4 +69,8 @@
     <string name="player_drag_to_close">Przesuń w dół, aby zamknąć</string>
     <string name="player_downloaded_source">Pobrane</string>
     <string name="player_device_source">Na urządzeniu</string>
+    <string name="player_retry_lyrics">Spróbuj ponownie pobrać tekst</string>
+    <string name="player_follow">Wróć do bieżącej linijki</string>
+    <string name="player_clear_question">Wyczyścić kolejkę?</string>
+    <string name="player_clear_explanation">Odtwarzanie zatrzyma się, a wszystkie pozycje (%1$d) znikną z kolejki. Playlisty zostaną zachowane.</string>
 </resources>

@@ -27,6 +27,7 @@ import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.IOException
@@ -231,6 +232,32 @@ class RadioBrowserProvider(
         val url = candidates.firstOrNull { it.startsWith("https://", ignoreCase = true) }
             ?: candidates.firstOrNull { allowHttp && it.startsWith("http://", ignoreCase = true) }
             ?: throw ProviderError.NotSupported("This station only streams over unencrypted HTTP; allow it in Settings → Providers → Radio")
+        return directoryStream(id, s, url)
+    }
+
+    /** Keep the original queue identity. Never substitute a regional channel or a namesake abroad. */
+    suspend fun openFmBackup(id: MediaId, title: String): ResolvedStream? {
+        if (id.providerId != RadioIds.STATION || RadioNetworks.parse(id)?.first != RadioNetwork.OPEN_FM) return null
+        val (queryName, names, domain) = when (title.trim().lowercase()) {
+            "meloradio" -> Triple("melo", setOf("meloradio", "melo radio"), "meloradio.pl")
+            "radio kiss fm", "kiss fm" -> Triple("kiss", setOf("kiss fm", "radio kiss fm", "kissfm", "radio kissfm"), "kissfm.pl")
+            else -> return null
+        }
+        val hosts = setOf("eurozet.pl", "radiozet.pl", domain)
+        val query = common(100) + mapOf("name" to queryName, "countrycode" to "PL", "is_https" to "true")
+        for (s in stations("json/stations/search", query)) {
+            if (s.lastCheckOk != 1 || !s.countryCode.equals("PL", true) || s.name.trim().lowercase() !in names) continue
+            val url = listOf(s.urlResolved, s.url).firstOrNull { raw ->
+                val u = raw.toHttpUrlOrNull() ?: return@firstOrNull false
+                u.isHttps && u.username.isEmpty() && u.password.isEmpty() &&
+                    hosts.any { u.host == it || u.host.endsWith(".$it") }
+            } ?: continue
+            return directoryStream(id, s, url).copy(expiresAtMillis = System.currentTimeMillis() + 10 * 60_000)
+        }
+        return null
+    }
+
+    private fun directoryStream(id: MediaId, s: RadioStation, url: String): ResolvedStream {
         return ResolvedStream(
             mediaId = id,
             url = url,

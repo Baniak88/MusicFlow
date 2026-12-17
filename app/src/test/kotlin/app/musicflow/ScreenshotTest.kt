@@ -23,6 +23,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.io.File
+import kotlinx.coroutines.flow.first
 
 /**
  * Renders the main screens at a phone size to PNG files for a visual review (no device needed).
@@ -61,6 +62,9 @@ class ScreenshotTest {
             app.musicflow.core.model.Track(app.musicflow.core.model.MediaId("url:https://example.com/$i.mp3"), t,
                 artists = listOf(app.musicflow.core.model.ArtistRef(null, a)), durationMs = 200_000)
         }
+        kotlinx.coroutines.runBlocking {
+            playlists.add(playlists.playlists.first().single { it.name == "Rock" }.id, tracks)
+        }
         // Some listening history, so Home shows "Continue listening".
         kotlinx.coroutines.runBlocking {
             val now = System.currentTimeMillis()
@@ -74,7 +78,12 @@ class ScreenshotTest {
         compose.onNodeWithTag("tab_explore").performClick(); shot("02-explore")
         compose.onNodeWithTag("tab_search").performClick(); shot("03-search")
         compose.onNodeWithTag("tab_library").performClick(); shot("04-library")
-        compose.onAllNodesWithText("Rock")[0].performClick(); shot("05-playlist")
+        compose.onAllNodesWithText("Rock")[0].performClick()
+        compose.waitUntil(10_000) { compose.onAllNodesWithText("Select all").fetchSemanticsNodes().isNotEmpty() }
+        shot("05-playlist")
+        compose.onAllNodesWithText("Select all")[0].performClick()
+        shot("05-selection")
+        compose.onAllNodesWithText("Cancel")[0].performClick()
         compose.onNodeWithTag("tab_library").performClick()
         compose.onAllNodesWithText("Downloaded")[0].performClick(); shot("06-downloads")
         compose.onNodeWithTag("tab_home").performClick()

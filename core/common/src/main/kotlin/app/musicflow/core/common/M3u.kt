@@ -23,6 +23,7 @@ object M3u {
                 line.isEmpty() -> Unit
                 line.startsWith("#PLAYLIST:") -> name = line.removePrefix("#PLAYLIST:").trim()
                 line.startsWith("#EXTINF") -> {
+                    pending = null
                     val m = extInf.find(line)
                     if (m != null) {
                         val seconds = m.groupValues[1].toLongOrNull()?.takeIf { it >= 0 }
@@ -44,12 +45,15 @@ object M3u {
         return M3uPlaylist(name, entries)
     }
 
+    private fun singleLine(value: String) = value.replace('\r', ' ').replace('\n', ' ')
+
     fun write(playlist: M3uPlaylist): String = buildString {
         appendLine("#EXTM3U")
-        playlist.name?.let { appendLine("#PLAYLIST:$it") }
+        playlist.name?.let { appendLine("#PLAYLIST:${singleLine(it)}") }
         playlist.entries.forEach { e ->
             val display = listOfNotNull(e.artist, e.title).joinToString(" - ")
-            appendLine("#EXTINF:${e.durationSeconds ?: -1},$display")
+            appendLine("#EXTINF:${e.durationSeconds ?: -1},${singleLine(display)}")
+            require(e.location == singleLine(e.location)) { "Invalid playlist location" }
             appendLine(e.location)
         }
     }

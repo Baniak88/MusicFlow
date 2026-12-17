@@ -19,4 +19,8 @@
     <string name="mf_error_restricted_drm">Ten utwór SoundCloud jest chroniony DRM i nie da się go tu odtworzyć (brak identycznego nagrania w YouTube Music). Pomijam.</string>
     <string name="mf_error_bot_check">YouTube odmawia odtwarzania z tego połączenia (prosi o potwierdzenie, że nie jesteś botem). Zwykle dzieje się tak przez VPN: wyłącz VPN na czas słuchania YouTube Music, wyklucz MusicFlow w aplikacji VPN (tunelowanie dzielone) albo wybierz inny serwer VPN.</string>
     <string name="ds_downloaded">Pobrane</string>
+    <string name="mf_move_up">Przesuń w górę</string>
+    <string name="mf_move_down">Przesuń w dół</string>
+    <string name="mf_move_first">Przenieś na początek</string>
+    <string name="mf_move_last">Przenieś na koniec</string>
 </resources>

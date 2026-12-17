@@ -17,6 +17,21 @@ object TextMatching {
     private val nonAlnum = Regex("""[^\p{L}\p{N}]+""")
     private val diacritics = Regex("""\p{Mn}+""")
 
+    /** Local library search retains title decorations, unlike cross-provider matching. */
+    private fun foldSearch(input: String): String {
+        val plain = diacritics.replace(Normalizer.normalize(input, Normalizer.Form.NFD), "")
+        return nonAlnum.replace(plain.lowercase().replace('ł', 'l'), " ").trim()
+    }
+
+    fun libraryFilter(query: String): (String) -> Boolean {
+        val words = foldSearch(query).split(' ')
+        if (words.first().isEmpty()) return { it.contains(query.trim(), ignoreCase = true) }
+        return { candidate ->
+            val text = foldSearch(candidate)
+            words.all { text.contains(it) }
+        }
+    }
+
     fun normalize(input: String): String {
         val noDecor = decorations.replace(input, " ")
         val noFeat = featuring.replace(noDecor, "")

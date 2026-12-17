@@ -19,4 +19,8 @@
     <string name="mf_error_restricted_drm">This SoundCloud track is DRM-protected and cannot be played here (no identical recording found on YouTube Music). Skipping.</string>
     <string name="mf_error_bot_check">YouTube refuses to play from this connection (it asks to confirm you are not a bot). This usually happens through a VPN: turn the VPN off for YouTube Music, exclude MusicFlow in your VPN app (split tunnelling), or pick another VPN server.</string>
     <string name="ds_downloaded">Downloaded</string>
+    <string name="mf_move_up">Move up</string>
+    <string name="mf_move_down">Move down</string>
+    <string name="mf_move_first">Move to top</string>
+    <string name="mf_move_last">Move to bottom</string>
 </resources>

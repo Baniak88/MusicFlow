@@ -29,6 +29,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.ensureActive
 import javax.inject.Inject
 
 sealed interface LyricsState {
@@ -72,14 +73,18 @@ class PlayerViewModel @Inject constructor(
 
     private val _lyrics = MutableStateFlow<LyricsState>(LyricsState.Idle)
     val lyrics: StateFlow<LyricsState> = _lyrics
+    private var lyricsJob: kotlinx.coroutines.Job? = null
     private var lyricsFor: String? = null
 
     fun loadLyrics(track: Track) {
         if (lyricsFor == track.id.value && _lyrics.value !is LyricsState.Failed) return
+        lyricsJob?.cancel()
         lyricsFor = track.id.value
         _lyrics.value = LyricsState.Loading
-        viewModelScope.launch {
-            _lyrics.value = app.musicflow.core.common.runCatchingCancellable { lyricsProvider.lyrics(track) }.fold(
+        lyricsJob = viewModelScope.launch {
+            val result = app.musicflow.core.common.runCatchingCancellable { lyricsProvider.lyrics(track) }
+            coroutineContext.ensureActive()
+            _lyrics.value = result.fold(
                 onSuccess = { l -> if (l == null || (l.plain.isNullOrBlank() && !l.isSynced)) LyricsState.NotFound else LyricsState.Loaded(l) },
                 onFailure = { LyricsState.Failed(it) },
             )
@@ -89,8 +94,11 @@ class PlayerViewModel @Inject constructor(
     /** Quality used on the network the phone is on right now (Wi-Fi vs mobile data). */
     val isMetered: Boolean get() = connectivity.current().isMetered
 
-    val activeQuality: StateFlow<app.musicflow.core.model.AudioQuality> = settings.settings
-        .map { if (connectivity.current().isMetered) it.qualityMobile else it.qualityWifi }
+    val network = connectivity.status
+    val activeQuality: StateFlow<app.musicflow.core.model.AudioQuality> =
+        kotlinx.coroutines.flow.combine(settings.settings, network) { prefs, net ->
+            if (net.isMetered) prefs.qualityMobile else prefs.qualityWifi
+        }
         .stateIn(viewModelScope, SharingStarted.Eagerly, app.musicflow.core.model.AudioQuality.HIGH)
 
     /** Saves the quality for the current network type; the service reloads the song in place. */

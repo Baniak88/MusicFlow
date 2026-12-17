@@ -47,6 +47,12 @@ private class PagedProvider : MusicProvider, SearchProvider {
     fun t(i: Int, title: String = "Song $i") = MediaItemSummary.TrackItem(Track(MediaId("yt:$i"), title, listOf(ArtistRef(null, "A"))))
     override suspend fun search(query: String, filter: SearchFilter, pageToken: String?): SearchPage {
         searchCalls++
+        if (pageToken != null && query == "retry" && searchCalls == 2) throw app.musicflow.core.model.ProviderError.Network()
+        if (pageToken != null && query == "loop") return SearchPage(query, filter, listOf(t(3)), pageToken)
+        if (pageToken != null && query == "stale") kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) {
+            kotlinx.coroutines.delay(1_000)
+            throw app.musicflow.core.model.ProviderError.Network()
+        }
         // Like a blocking network call: it finishes even after its coroutine was cancelled.
         if (query == "slow") kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) { kotlinx.coroutines.delay(1_000) }
         return when (pageToken) {
@@ -133,6 +139,41 @@ class SearchViewModelTest {
         vm.playTrack(second)
         assertThat(engine.played.single().second).isEqualTo(1)
         assertThat(engine.played.single().first).hasSize(2)
+    }
+
+    @Test fun failingPageCanBeRetriedWithoutLosingRows() = runTest(dispatcher) {
+        vm.submit("retry"); advanceUntilIdle()
+        vm.loadMore(); advanceUntilIdle()
+        assertThat(vm.results.value.pageError).isNotNull()
+        assertThat(vm.results.value.items).hasSize(2)
+        vm.loadMore(); advanceUntilIdle()
+        assertThat(vm.results.value.items).hasSize(3)
+        assertThat(vm.results.value.pageError).isNull()
+    }
+
+    @Test fun oldPageFailureDoesNotStopTheNewSearch() = runTest(dispatcher) {
+        vm.submit("stale"); advanceUntilIdle()
+        vm.loadMore(); advanceTimeBy(100)
+        vm.submit("new"); advanceUntilIdle()
+        assertThat(vm.results.value.nextPageToken).isEqualTo("p2")
+        assertThat(vm.results.value.pageError).isNull()
+    }
+
+    @Test fun repeatedTokenStopsPagination() = runTest(dispatcher) {
+        vm.submit("loop"); advanceUntilIdle()
+        vm.loadMore(); advanceUntilIdle()
+        assertThat(vm.results.value.nextPageToken).isNull()
+    }
+
+    @Test fun clearingSearchCancelsResultsAndSuggestions() = runTest(dispatcher) {
+        val job = launch { vm.suggestions.collect {} }
+        vm.onInput("abc"); advanceTimeBy(350)
+        vm.submit("slow"); advanceTimeBy(50)
+        vm.clear(); advanceUntilIdle()
+        assertThat(vm.results.value.items).isEmpty()
+        assertThat(vm.suggestions.value).isEmpty()
+        assertThat(provider.suggestionCalls).containsExactly("abc")
+        job.cancel()
     }
 
     @Test fun changingFilterRunsANewSearch() = runTest(dispatcher) {

@@ -21,6 +21,22 @@ class StreamRepositoryTest {
     private var calls = 0
     private fun stream(url: String, expires: Long?) = ResolvedStream(id, url, "audio/webm", "opus", 160, 48000, null, expires, cacheKey = "k")
 
+    @Test fun liveBackupCannotOverwriteNewerResolution() = runTest {
+        val station = MediaId("radio:hls/net/openfm/1")
+        val repo = StreamRepository({ _, _ ->
+            stream("primary", null).copy(mediaId = station, isLive = true)
+        }, { AudioQuality.HIGH }, DiagnosticsLog())
+        val primary = repo.resolve(station)
+        val backup = primary.copy(url = "backup")
+        assertThat(repo.replaceLiveStream(primary, backup)).isTrue()
+        assertThat(repo.resolve(station)).isSameInstanceAs(backup)
+        assertThat(repo.invalidateUrl("primary")).isNull()
+        assertThat(repo.invalidateUrl("backup")).isEqualTo(station)
+        repo.resolve(station)
+        assertThat(repo.replaceLiveStream(primary, backup)).isFalse()
+        assertThat(repo.resolve(station).url).isEqualTo("primary")
+    }
+
     @Test fun cachesUntilExpiryThenRenews() = runTest {
         val repo = StreamRepository({ _, _ -> calls++; stream("u$calls", now + 10 * 60_000) }, { AudioQuality.HIGH }, DiagnosticsLog(), clock = Clock { now })
         assertThat(repo.resolve(id).url).isEqualTo("u1")

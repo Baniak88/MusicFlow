@@ -105,6 +105,23 @@ class TrackActionsTest {
         waitText("Nothing here can be downloaded (radio and SoundCloud can't be saved)")
     }
 
+    @Test fun resumedRadioClearsConsecutiveSkipNotices() {
+        val error = app.musicflow.core.model.ProviderError.Unavailable()
+        val station = Track(MediaId("radio:hls/net/openfm/1"), "Top 2026 Hits")
+        val notice = "Skipped “Radio Tok FM”: This content is unavailable."
+        compose.waitForIdle()
+        runtime.reportSkipped("Meloradio", error)
+        waitText("Skipped “Meloradio”: This content is unavailable.")
+        runtime.reportSkipped("Radio Tok FM", error)
+        waitText(notice)
+        compose.runOnUiThread { engine.play(listOf(station), 0) }
+        waitText(station.title)
+        compose.waitUntil(2_000) { compose.onAllNodesWithText(notice).fetchSemanticsNodes().isEmpty() }
+        compose.runOnUiThread { engine.pause() }
+        compose.waitForIdle()
+        assertEquals(0, compose.onAllNodesWithText("Skipped", substring = true).fetchSemanticsNodes().size)
+    }
+
     @Test fun aSkippedSongIsExplained() {
         compose.waitForIdle()
         runtime.reportSkipped("Some Song", app.musicflow.core.model.ProviderError.Restricted(app.musicflow.core.model.ProviderError.Restricted.Reason.AGE))
@@ -159,5 +176,51 @@ class TrackActionsTest {
         compose.onAllNodesWithText("Select all")[0].performClick()
         waitText("Remove (1)")
         assertEquals(0, compose.onAllNodesWithText("Song 1").fetchSemanticsNodes().size)
+    }
+
+    @Config(qualifiers = "w393dp-h852dp-xhdpi")
+    @Test fun librarySearchMatchesPolishPlaylistNamesAndCanBeClosed() {
+        runBlocking {
+            playlists.create("Łódź nocą")
+            playlists.create("Morning")
+        }
+        compose.onNodeWithTag("tab_library").performClick()
+        waitText("Morning")
+        compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("Search library"))[0].performClick()
+        compose.onAllNodes(hasSetTextAction())[0].performTextInput("lodz")
+        waitText("Łódź nocą")
+        assertEquals(0, compose.onAllNodesWithText("Morning").fetchSemanticsNodes().size)
+        compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("Close library search"))[0].performClick()
+        waitText("Morning")
+    }
+
+    @Config(qualifiers = "w393dp-h852dp-xhdpi")
+    @Test fun tappingHandleMovesSongWithoutDragging() {
+        val id = runBlocking { playlists.create("Order").also { playlists.add(it, tracks) } }
+        compose.onNodeWithTag("tab_library").performClick()
+        waitText("Order")
+        compose.onAllNodesWithText("Order")[0].performClick()
+        waitText("Song 1")
+        compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("Drag to reorder"))[0].performClick()
+        waitText("Move to bottom")
+        compose.onAllNodesWithText("Move to bottom")[0].performClick()
+        compose.waitUntil(5_000) {
+            runBlocking { playlists.entries(id).first() }.map { it.track.title } == listOf("Song 2", "Song 3", "Song 1")
+        }
+    }
+
+    @Config(qualifiers = "w393dp-h852dp-xhdpi")
+    @Test fun closingClearConfirmationLeavesQueueIntact() {
+        compose.runOnUiThread { engine.play(tracks, 0) }
+        waitText("Song 1")
+        compose.onNodeWithTag("mini_player").performTouchInput { click(androidx.compose.ui.geometry.Offset(width * 0.12f, centerY)) }
+        waitText("Now playing")
+        compose.onAllNodesWithText("Now playing")[0].performClick()
+        waitText("Clear")
+        compose.onAllNodesWithText("Clear")[0].performClick()
+        waitText("Clear the queue?")
+        compose.onAllNodesWithText("Close")[0].performClick()
+        compose.waitForIdle()
+        assertEquals(3, engine.state.value.queue.size)
     }
 }

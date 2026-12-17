@@ -44,13 +44,14 @@ class FakeProvider : MusicProvider, PlaylistProvider, SearchProvider {
     override val playlists: PlaylistProvider get() = this
     override val search: SearchProvider get() = this
     var searchCalls = 0
+    var repeatPage = false
     var failSearch: Throwable? = null
 
     fun track(i: Int) = Track(MediaId("yt:v$i"), "Song $i", listOf(ArtistRef(null, "Artist ${i % 3}")), durationMs = 180_000)
 
     override suspend fun playlist(id: MediaId, pageToken: String?): CollectionPage = when (pageToken) {
         null -> CollectionPage("Imported", "Owner", null, (1..3).map(::track), nextPageToken = "p2")
-        "p2" -> CollectionPage("", null, null, (4..5).map(::track), nextPageToken = null)
+        "p2" -> CollectionPage("", null, null, (4..5).map(::track), nextPageToken = if (repeatPage) "p2" else null)
         else -> error("bad token")
     }
     override fun parsePlaylistUrl(url: String) = if (url.contains("list=")) MediaId("ytpl:" + url.substringAfter("list=")) else null
@@ -164,6 +165,39 @@ class RepositoryTest {
         val exported = playlists.exportM3u(r.playlistId)
         assertThat(exported).contains("#PLAYLIST:Mixed")
         assertThat(exported.indexOf("watch?v=v3")).isLessThan(exported.indexOf("stream.mp3"))
+    }
+
+    @Test fun invalidImportsDoNotLeaveEmptyOrPartialPlaylists() = runTest {
+        fake.repeatPage = true
+        assertThat(runCatching { playlists.importPublic("https://music.youtube.com/playlist?list=loop") }.isFailure).isTrue()
+        assertThat(runCatching { playlists.importM3u("#EXTM3U", "empty") }.isFailure).isTrue()
+        assertThat(playlists.playlists.first()).isEmpty()
+    }
+
+    @Test fun failedRestoreRollsBackPlaylistsAndFavorites() = runTest {
+        val original = playlists.create("Original")
+        playlists.add(original, listOf(fake.track(1)))
+        val backup = playlists.backup(listOf(fake.track(2), fake.track(3)))
+        val failure = runCatching {
+            playlists.restore(backup) {
+                library.setFavorite(it, true)
+                if (it.id == fake.track(3).id) error("Interrupted")
+            }
+        }
+        assertThat(failure.exceptionOrNull()?.message).isEqualTo("Interrupted")
+        assertThat(playlists.playlists.first().single().id).isEqualTo(original)
+        assertThat(library.favoriteTracks.first()).isEmpty()
+    }
+
+    @Test fun undoAfterTwoRemovalsRespectsSurvivingNeighbours() = runTest {
+        val id = playlists.create("Mix")
+        playlists.add(id, (1..4).map(fake::track))
+        val entries = playlists.entries(id).first()
+        val first = checkNotNull(playlists.removeGroup(id, setOf(entries[1].entryId)))
+        val second = checkNotNull(playlists.removeGroup(id, setOf(entries[2].entryId)))
+        first()
+        second()
+        assertThat(playlists.entries(id).first()).isEqualTo(entries)
     }
 
     @Test fun backupAndRestore() = runTest {

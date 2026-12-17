@@ -83,6 +83,16 @@ class StreamRepository(
         key?.let { cache.remove(it); it.id }
     }
 
+    /** Install a live replacement only if the failed request is still current. */
+    suspend fun replaceLiveStream(failed: ResolvedStream?, replacement: ResolvedStream): Boolean = mutex.withLock {
+        val key = Key(replacement.mediaId, quality())
+        if (!replacement.isLive || key in inFlight || cache[key] !== failed) return@withLock false
+        failed?.let { byUrl.remove(it.url, key) }
+        cache[key] = replacement
+        byUrl[replacement.url] = key
+        true
+    }
+
     suspend fun invalidate(id: MediaId) = mutex.withLock {
         cache.keys.filter { it.id == id }.forEach { k -> cache.remove(k)?.let { byUrl.remove(it.url) } }
     }
