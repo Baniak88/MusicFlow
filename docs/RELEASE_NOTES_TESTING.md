@@ -3,15 +3,13 @@
 Zainstaluj plik `MusicFlow-<wersja>.apk` na obecną wersję albo zaktualizuj w aplikacji
 (Ustawienia → Aktualizacje). Biblioteka, playlisty, pobrane utwory i ustawienia zostają.
 
-### Nowości w wersji 1.7.1
+### Nowości w wersji 2.0.0
 
-- Radio pozostaje na wybranej stacji po błędzie. Przyciskiem „Ponów” możesz spróbować jeszcze raz. Dla Meloradia i Radio Kiss FM aplikacja szuka też zapasowej transmisji w Radio Browser, jeśli jest dostępna.
-- Gdy muzyka zaczyna grać, komunikat o pominięciu znika. Kolejne błędy zastępują poprzednie, a komunikat możesz zamknąć ręcznie.
-- Przeszukuj playlisty, polubione utwory, albumy i wykonawców również bez polskich znaków. Po błędzie wczytywania kolejnej strony możesz ponowić próbę bez utraty wyników.
-- Zmieniaj kolejność utworów bez przeciągania i dodawaj zaznaczone pozycje do kolejki. Aplikacja zachowuje zaznaczenie po obróceniu ekranu i prosi o potwierdzenie przed wyczyszczeniem kolejki.
-- Przewijaj tekst piosenki i wracaj do aktualnej linijki. W oknie wyłącznika czasowego zobaczysz, ile czasu zostało.
-- Sprawdzaj postęp pobierania i dostępne miejsce. Możesz anulować oczekujące pobrania bez usuwania zapisanych utworów.
-- Poprawiliśmy wykrywanie niepełnych plików, import dużych playlist i przywracanie biblioteki z kopii zapasowej.
+- Wyszukiwarka na playliście, w bibliotece, w kolejce i w zakładce Szukaj ma teraz ten sam zaokrąglony kształt i korzysta z koloru wybranego w ustawieniach.
+- Na playliście znajdziesz przyciski „Sortuj” i „Zaznacz wszystkie”. Menu pokazuje bieżący sposób sortowania. Okładka pozostaje na miejscu podczas wyszukiwania.
+- Obok liczby utworów zobaczysz łączny czas odtwarzania, gdy znana jest długość wszystkich nagrań.
+- W polubionych, pobranych, ostatnio i najczęściej odtwarzanych utworach oraz muzyce z telefonu możesz wyszukać tytuł, wykonawcę lub album. Przycisk „Odtwórz” uruchamia tylko znalezione nagrania.
+- W kolejce wyszukasz i włączysz utwór bez zmiany kolejności pozostałych nagrań. Po wyczyszczeniu wyszukiwania wrócisz w poprzednie miejsce listy.
 
 ### Funkcje MusicFlow
 - Źródła: YouTube Music, SoundCloud, Audius, radio (Radio Browser, Open FM, RMF ON, ESKA),

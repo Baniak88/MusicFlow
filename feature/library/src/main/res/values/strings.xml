@@ -156,4 +156,6 @@
     <string name="lib_deselect_all">Deselect all</string>
     <string name="lib_clear_query">Clear search</string>
     <string name="lib_no_library_match">No matches in your library</string>
+    <string name="lib_sort">Sort</string>
+    <string name="lib_find_songs">Search tracks, artists or albums</string>
 </resources>

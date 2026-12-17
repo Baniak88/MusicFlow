@@ -164,4 +164,6 @@
     <string name="lib_deselect_all">Odznacz wszystkie</string>
     <string name="lib_clear_query">Wyczyść wyszukiwanie</string>
     <string name="lib_no_library_match">Brak wyników w bibliotece</string>
+    <string name="lib_sort">Sortuj</string>
+    <string name="lib_find_songs">Szukaj utworu, wykonawcy lub albumu</string>
 </resources>

@@ -1,5 +1,6 @@
 package app.musicflow.feature.library
 
+import app.musicflow.core.designsystem.component.MusicSearchField
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.background
 import app.musicflow.core.designsystem.component.glass
@@ -30,7 +31,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.runtime.remember
 import androidx.activity.compose.BackHandler
 import app.musicflow.core.common.TextMatching
@@ -89,7 +89,7 @@ fun LibraryScreen(contentPadding: PaddingValues, vm: LibraryViewModel = hiltView
         if (filtering) allPlaylists.filter { matches(it.name) } else allPlaylists
     }
     val favorites = remember(allFavorites, query) {
-        if (filtering) allFavorites.filter { matches("${it.title} ${it.artistLine} ${it.album?.title.orEmpty()}") } else allFavorites
+        if (filtering) allFavorites.filter(TextMatching.trackFilter(query)) else allFavorites
     }
     val albums = remember(allAlbums, query) {
         if (filtering) allAlbums.filter { matches("${it.title} ${it.artistLine}") } else allAlbums
@@ -137,15 +137,10 @@ fun LibraryScreen(contentPadding: PaddingValues, vm: LibraryViewModel = hiltView
             if (busy) LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 16.dp))
         }
         if (searching) item(key = "filter") {
-            OutlinedTextField(
-                value = query, onValueChange = { query = it }, singleLine = true,
-                label = { Text(stringResource(R.string.lib_library_search)) },
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-                trailingIcon = {
-                    if (query.isNotEmpty()) IconButton(onClick = { query = "" }) {
-                        Icon(Icons.Rounded.Close, stringResource(R.string.lib_clear_query))
-                    }
-                },
+            MusicSearchField(
+                value = query, onValueChange = { query = it },
+                hint = stringResource(R.string.lib_library_search), clearLabel = stringResource(R.string.lib_clear_query),
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
             )
         }
         if (!searching) item {

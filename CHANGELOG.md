@@ -5,6 +5,15 @@ versioning: [SemVer](https://semver.org).
 
 ## Unreleased
 
+### Android 2.0.0
+- Use the same rounded search field on playlists, in the library, in the queue and on the Search tab.
+- Group playlist actions into compact buttons, mark the current sort mode and keep the artwork
+  stable while filtering. Show the total playing time when all track durations are known.
+- Search local tracks, favourites, downloads, recent plays and most-played songs by artist, title
+  or album. Play just the results. Hide bulk deletion while filtering downloads.
+- Find a song in the queue without replacing the queue. Clearing the search restores the original
+  scroll position. Reordering and clearing the queue are disabled while filtering.
+
 ## [1.7.1] - 2026-12-17
 
 ### Android

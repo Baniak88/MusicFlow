@@ -73,4 +73,7 @@
     <string name="player_follow">Wróć do bieżącej linijki</string>
     <string name="player_clear_question">Wyczyścić kolejkę?</string>
     <string name="player_clear_explanation">Odtwarzanie zatrzyma się, a wszystkie pozycje (%1$d) znikną z kolejki. Playlisty zostaną zachowane.</string>
+    <string name="player_search_queue">Szukaj w kolejce</string>
+    <string name="player_reset_query">Wyczyść wyszukiwanie w kolejce</string>
+    <string name="player_no_match">Brak pasujących utworów</string>
 </resources>

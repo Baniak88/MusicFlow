@@ -1,5 +1,6 @@
 package app.musicflow.feature.search
 
+import app.musicflow.core.designsystem.component.MusicSearchField
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -21,8 +22,6 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.TrendingUp
 import androidx.compose.material.icons.rounded.Close
@@ -33,8 +32,6 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -44,12 +41,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -74,7 +68,6 @@ fun SearchScreen(contentPadding: PaddingValues, initialQuery: String? = null, vm
     val history by vm.history.collectAsStateWithLifecycle()
     val results by vm.results.collectAsStateWithLifecycle()
     val keyboard = LocalSoftwareKeyboardController.current
-    val focus = remember { FocusRequester() }
 
     LaunchedEffect(initialQuery) {
         // No automatic keyboard: it popped up every time the Search tab was revisited.
@@ -82,24 +75,11 @@ fun SearchScreen(contentPadding: PaddingValues, initialQuery: String? = null, vm
     }
 
     Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars)) {
-        OutlinedTextField(
-            value = input,
-            onValueChange = vm::onInput,
-            placeholder = { Text(stringResource(R.string.search_hint)) },
-            leadingIcon = { Icon(Icons.Rounded.Search, null) },
-            trailingIcon = { if (input.isNotEmpty()) IconButton(onClick = vm::clear) { Icon(Icons.Rounded.Close, stringResource(R.string.search_clear)) } },
-            singleLine = true,
-            shape = CircleShape,
-            // Frosted glass field: translucent fill, hairline border, accent border when focused.
-            colors = OutlinedTextFieldDefaults.colors(
-                unfocusedContainerColor = app.musicflow.core.designsystem.component.Glass.FillStrong,
-                focusedContainerColor = app.musicflow.core.designsystem.component.Glass.FillStrong,
-                unfocusedBorderColor = app.musicflow.core.designsystem.component.Glass.Stroke,
-                focusedBorderColor = app.musicflow.core.designsystem.component.Glass.Orchid,
-            ),
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-            keyboardActions = KeyboardActions(onSearch = { keyboard?.hide(); vm.submit() }),
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp).focusRequester(focus).testTag("search_field"),
+        MusicSearchField(
+            value = input, onValueChange = vm::onInput,
+            hint = stringResource(R.string.search_hint), clearLabel = stringResource(R.string.search_clear),
+            onClear = vm::clear, onSearch = { vm.submit() },
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp).testTag("search_field"),
         )
         Box(Modifier.weight(1f)) {
             when {

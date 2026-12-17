@@ -1,5 +1,6 @@
 package app.musicflow.core.common
 
+import app.musicflow.core.model.Track
 import java.text.Normalizer
 import kotlin.math.max
 import kotlin.math.min
@@ -21,6 +22,11 @@ object TextMatching {
     private fun foldSearch(input: String): String {
         val plain = diacritics.replace(Normalizer.normalize(input, Normalizer.Form.NFD), "")
         return nonAlnum.replace(plain.lowercase().replace('ł', 'l'), " ").trim()
+    }
+
+    fun trackFilter(query: String): (Track) -> Boolean {
+        val matches = libraryFilter(query)
+        return { matches("${it.title} ${it.artistLine} ${it.album?.title.orEmpty()}") }
     }
 
     fun libraryFilter(query: String): (String) -> Boolean {

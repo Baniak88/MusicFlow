@@ -42,6 +42,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import app.musicflow.core.common.TextMatching
+import app.musicflow.core.designsystem.component.MusicSearchField
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -67,11 +70,21 @@ fun QueueSheet(vm: PlayerViewModel, onDismiss: () -> Unit) {
     var confirmClear by remember { mutableStateOf(false) }
     var dragFrom by remember(state.queue) { mutableStateOf<Int?>(null) }
     // While shuffling, the list shows the play order; reordering applies to the plain order only.
-    val canReorder = !state.shuffle
-    val listState = rememberLazyListState(initialFirstVisibleItemIndex = state.queue.indexOfFirst { it.index == state.currentIndex }.coerceAtLeast(0))
+    var query by rememberSaveable { mutableStateOf("") }
+    val visible = remember(local, query) {
+        if (query.isBlank()) local else {
+            val matches = TextMatching.trackFilter(query)
+            local.filter { matches(it.track) }
+        }
+    }
+    val canReorder = !state.shuffle && query.isBlank()
+    val queueState = rememberLazyListState(initialFirstVisibleItemIndex = state.queue.indexOfFirst { it.index == state.currentIndex }.coerceAtLeast(0))
+    val resultsState = rememberLazyListState()
+    val listState = if (query.isBlank()) queueState else resultsState
+    LaunchedEffect(query) { if (query.isNotBlank()) resultsState.scrollToItem(0) }
     val reorder = rememberReorderableLazyListState(listState) { from, to ->
         val f = local.indexOfFirst { it.uid == from.key }; val t = local.indexOfFirst { it.uid == to.key }
-        if (f >= 0 && t >= 0) { if (dragFrom == null) dragFrom = local[f].index; local = local.toMutableList().apply { add(t, removeAt(f)) } }
+        if (canReorder && f >= 0 && t >= 0) { if (dragFrom == null) dragFrom = local[f].index; local = local.toMutableList().apply { add(t, removeAt(f)) } }
     }
     if (confirmClear) AlertDialog(
         onDismissRequest = { confirmClear = false },
@@ -88,10 +101,16 @@ fun QueueSheet(vm: PlayerViewModel, onDismiss: () -> Unit) {
         Column(Modifier.fillMaxHeight(0.9f).navigationBarsPadding()) {
             Row(Modifier.padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.player_queue), style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
-                TextButton(enabled = local.isNotEmpty(), onClick = { confirmClear = true }) { Text(stringResource(R.string.player_clear_queue)) }
+                TextButton(enabled = local.isNotEmpty() && query.isBlank(), onClick = { confirmClear = true }) { Text(stringResource(R.string.player_clear_queue)) }
             }
+            if (local.size > 1 || query.isNotEmpty()) MusicSearchField(
+                value = query, onValueChange = { query = it },
+                hint = stringResource(R.string.player_search_queue), clearLabel = stringResource(R.string.player_reset_query),
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+            )
+            if (visible.isEmpty() && query.isNotBlank()) MessageState(stringResource(R.string.player_no_match))
             LazyColumn(state = listState, contentPadding = PaddingValues(bottom = 24.dp)) {
-                items(local, key = { it.uid }) { entry ->
+                items(visible, key = { it.uid }) { entry ->
                     ReorderableItem(reorder, key = entry.uid) { dragging ->
                         val elevation by animateDpAsState(if (dragging) 8.dp else 0.dp, label = "q")
                         Surface(shadowElevation = elevation, color = MaterialTheme.colorScheme.surfaceContainerLow) {

@@ -1,5 +1,9 @@
 package app.musicflow.core.common
 
+import app.musicflow.core.model.AlbumRef
+import app.musicflow.core.model.ArtistRef
+import app.musicflow.core.model.MediaId
+import app.musicflow.core.model.Track
 import com.google.common.truth.Truth.assertThat
 import org.junit.Test
 
@@ -14,6 +18,12 @@ class TextMatchingTest {
             .isNotEqualTo(TextMatching.trackKey("Levels", "Avicii"))
         assertThat(TextMatching.trackKey("Levels (Official Audio)", "Avicii & Someone"))
             .isEqualTo(TextMatching.trackKey("levels", "AVICII"))
+    }
+
+    @Test fun trackSearchCombinesArtistAlbumAndTitle() {
+        val song = Track(MediaId("local:1"), "Światło", listOf(ArtistRef(null, "Łukasz")), AlbumRef(null, "Noc"))
+        assertThat(TextMatching.trackFilter("noc swiatlo lukasz")(song)).isTrue()
+        assertThat(TextMatching.trackFilter("noc swiatlo")(song.copy(album = null))).isFalse()
     }
 
     @Test fun librarySearchMatchesPolishLettersAndPreservesVersionNames() {

@@ -1,13 +1,22 @@
 package app.musicflow.feature.library
 
+import app.musicflow.core.designsystem.component.MusicSearchField
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.automirrored.rounded.Sort
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.SelectAll
+import androidx.compose.material.icons.rounded.Deselect
+import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.ui.graphics.vector.ImageVector
+import app.musicflow.core.common.Formatting
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.remember
 import app.musicflow.core.common.TextMatching
@@ -23,7 +32,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import app.musicflow.core.designsystem.component.ReorderHandle
 import androidx.compose.material.icons.rounded.MoreVert
-import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.DownloadDone
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -33,7 +41,6 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.ui.Alignment
-import androidx.compose.material.icons.rounded.Search
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.material3.DropdownMenu
@@ -79,10 +86,8 @@ fun UserPlaylistScreen(contentPadding: PaddingValues, vm: UserPlaylistViewModel 
     val undoCount by vm.undoCount.collectAsStateWithLifecycle()
     val ranks = if (sort == PlaylistOrder.PLAYS) vm.playRank.collectAsStateWithLifecycle().value else emptyMap()
     val entries = remember(original, query, sort, ranks) {
-        val matches = TextMatching.libraryFilter(query)
-        val filtered = if (query.isBlank()) original else original.filter {
-            matches("${it.track.title} ${it.track.artistLine} ${it.track.album?.title.orEmpty()}")
-        }
+        val matches = TextMatching.trackFilter(query)
+        val filtered = if (query.isBlank()) original else original.filter { matches(it.track) }
         when (sort) {
             PlaylistOrder.MANUAL -> filtered
             PlaylistOrder.PLAYS -> filtered.sortedBy { ranks[it.track.id] ?: Int.MAX_VALUE }
@@ -120,6 +125,10 @@ fun UserPlaylistScreen(contentPadding: PaddingValues, vm: UserPlaylistViewModel 
         if (canDrag && fromIdx >= 0 && toIdx >= 0) vm.move(fromIdx, toIdx)
     }
     val name = playlist?.name.orEmpty()
+    val duration = remember(entries) {
+        if (entries.isEmpty() || entries.any { (it.track.durationMs ?: 0) <= 0 }) null
+        else Formatting.duration(entries.sumOf { it.track.durationMs ?: 0L })
+    }
 
     val (onDownload, allDownloaded) = rememberListDownload(group.map { it.track })
     Column(Modifier.fillMaxSize()) {
@@ -162,11 +171,13 @@ fun UserPlaylistScreen(contentPadding: PaddingValues, vm: UserPlaylistViewModel 
                 CollectionHeader(
                     onDownload = onDownload, allDownloaded = allDownloaded,
                     title = name,
-                    subtitle = trackCount(entries.size),
-                    artworkUrl = entries.firstOrNull()?.track?.artworkUrl,
+                    subtitle = listOfNotNull(trackCount(entries.size), duration).joinToString(" · "),
+                    artworkUrl = original.firstOrNull()?.track?.artworkUrl,
                     onBack = ::back,
-                    onPlay = if (entries.isNotEmpty()) ({ vm.playGroup(group) }) else null,
-                    onShuffle = if (entries.isNotEmpty()) ({ vm.playGroup(group, shuffle = true) }) else null,
+                    // Keep search at the same height even when the last match disappears.
+                    playbackEnabled = entries.isNotEmpty(),
+                    onPlay = if (original.isNotEmpty()) ({ vm.playGroup(group) }) else null,
+                    onShuffle = if (original.isNotEmpty()) ({ vm.playGroup(group, shuffle = true) }) else null,
                     actions = {
                         Box {
                             IconButton(onClick = { overflow = true }) { Icon(Icons.Rounded.MoreVert, stringResource(R.string.lib_more)) }
@@ -188,44 +199,48 @@ fun UserPlaylistScreen(contentPadding: PaddingValues, vm: UserPlaylistViewModel 
                 )
             }
             if (original.isNotEmpty()) item(key = "tools") {
-                OutlinedTextField(
+                MusicSearchField(
                     value = query, onValueChange = { query = it; selected = emptySet() },
-                    label = { Text(stringResource(R.string.lib_filter)) }, singleLine = true,
-                    leadingIcon = { Icon(Icons.Rounded.Search, null) },
-                    trailingIcon = {
-                        if (query.isNotEmpty()) IconButton(onClick = { query = ""; selected = emptySet() }) {
-                            Icon(Icons.Rounded.Close, stringResource(R.string.lib_clear_filter))
-                        }
-                    },
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                    hint = stringResource(R.string.lib_filter), clearLabel = stringResource(R.string.lib_clear_filter),
+                    modifier = Modifier.padding(horizontal = 16.dp),
                 )
-                Row(Modifier.horizontalScroll(rememberScrollState())) {
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
                     var expanded by remember { mutableStateOf(false) }
                     Box {
-                        TextButton(onClick = { expanded = true }) { Text(stringResource(sort.label)) }
+                        PlaylistAction(
+                            stringResource(if (sort == PlaylistOrder.MANUAL) R.string.lib_sort else sort.label),
+                            Icons.AutoMirrored.Rounded.Sort, active = sort != PlaylistOrder.MANUAL,
+                        ) { expanded = true }
                         DropdownMenu(expanded, { expanded = false }) {
                             PlaylistOrder.entries.forEach { option ->
-                                DropdownMenuItem(text = { Text(stringResource(option.label)) }, onClick = {
-                                    sort = option
-                                    expanded = false
-                                })
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(option.label)) },
+                                    modifier = Modifier.semantics { this.selected = option == sort },
+                                    trailingIcon = { if (sort == option) Icon(Icons.Rounded.Check, null) },
+                                    onClick = { sort = option; expanded = false },
+                                )
                             }
                         }
                     }
                     val allSelected = selecting && picked.size == entries.size
-                    TextButton(enabled = entries.isNotEmpty(), onClick = {
+                    PlaylistAction(
+                        stringResource(if (allSelected) R.string.lib_deselect_all else R.string.lib_select_all),
+                        if (allSelected) Icons.Rounded.Deselect else Icons.Rounded.SelectAll,
+                        active = allSelected, enabled = entries.isNotEmpty(),
+                    ) {
                         selected = if (allSelected) emptySet() else entries.map { it.entryId }.toSet()
-                    }) {
-                        Text(stringResource(if (allSelected) R.string.lib_deselect_all else R.string.lib_select_all))
                     }
                     if (query.isBlank()) {
                         val duplicates = remember(original) {
                             val seen = mutableSetOf<String>()
                             original.filterNot { seen.add(it.track.id.value) }.map { it.entryId }.toSet()
                         }
-                        if (duplicates.isNotEmpty()) TextButton(onClick = { selected = duplicates }) {
-                            Text(stringResource(R.string.lib_duplicates, duplicates.size))
-                        }
+                        if (duplicates.isNotEmpty()) PlaylistAction(
+                            stringResource(R.string.lib_duplicates, duplicates.size), Icons.Rounded.ContentCopy,
+                        ) { selected = duplicates }
                     }
                 }
             }
@@ -278,6 +293,29 @@ fun UserPlaylistScreen(contentPadding: PaddingValues, vm: UserPlaylistViewModel 
     if (rename) TextInputDialog(stringResource(R.string.lib_rename), initial = name, confirm = stringResource(R.string.lib_save), label = stringResource(R.string.lib_name), onDismiss = { rename = false }, onConfirm = vm::rename)
     if (delete) ConfirmDialog(stringResource(R.string.lib_delete_q), stringResource(R.string.lib_delete_body, name), stringResource(R.string.lib_delete), onDismiss = { delete = false }) {
         vm.delete { nav.back() }
+    }
+}
+
+@Composable
+private fun PlaylistAction(
+    label: String,
+    icon: ImageVector,
+    active: Boolean = false,
+    enabled: Boolean = true,
+    onClick: () -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    FilledTonalButton(
+        onClick = onClick,
+        enabled = enabled,
+        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+        colors = ButtonDefaults.filledTonalButtonColors(
+            containerColor = if (active) colors.primaryContainer else colors.onSurface.copy(alpha = 0.08f),
+            contentColor = if (active) colors.onPrimaryContainer else colors.onSurface,
+        ),
+    ) {
+        Icon(icon, null, Modifier.size(18.dp))
+        Text(label, Modifier.padding(start = 6.dp), style = MaterialTheme.typography.labelMedium)
     }
 }
 

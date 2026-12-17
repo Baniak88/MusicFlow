@@ -75,6 +75,7 @@ fun CollectionHeader(
     onDownload: (() -> Unit)? = null,
     /** All downloadable tracks of the list are already saved. */
     allDownloaded: Boolean = false,
+    playbackEnabled: Boolean = true,
     actions: @Composable () -> Unit = {},
     extra: @Composable () -> Unit = {},
 ) {
@@ -88,8 +89,8 @@ fun CollectionHeader(
             extra()
             Spacer(Modifier.height(16.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                onPlay?.let { Button(onClick = it) { Icon(Icons.Rounded.PlayArrow, null); Spacer(Modifier.width(6.dp)); Text(stringResource(R.string.lib_play)) } }
-                onShuffle?.let { FilledTonalButton(onClick = it) { Icon(Icons.Rounded.Shuffle, null); Spacer(Modifier.width(6.dp)); Text(stringResource(R.string.lib_shuffle)) } }
+                onPlay?.let { Button(onClick = it, enabled = playbackEnabled) { Icon(Icons.Rounded.PlayArrow, null); Spacer(Modifier.width(6.dp)); Text(stringResource(R.string.lib_play)) } }
+                onShuffle?.let { FilledTonalButton(onClick = it, enabled = playbackEnabled) { Icon(Icons.Rounded.Shuffle, null); Spacer(Modifier.width(6.dp)); Text(stringResource(R.string.lib_shuffle)) } }
                 onDownload?.let {
                     androidx.compose.material3.FilledTonalIconButton(onClick = it, enabled = !allDownloaded) {
                         Icon(

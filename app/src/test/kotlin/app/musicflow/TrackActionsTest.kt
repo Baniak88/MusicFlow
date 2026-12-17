@@ -37,6 +37,7 @@ class TrackActionsTest {
     @get:Rule(order = 1) val compose = createAndroidComposeRule<MainActivity>()
     @Inject lateinit var engine: PlaybackEngine
     @Inject lateinit var playlists: PlaylistRepository
+    @Inject lateinit var library: app.musicflow.data.repositories.LibraryRepository
     @Inject lateinit var runtime: app.musicflow.playback.PlaybackRuntime
 
     @Before fun inject() = hilt.inject()
@@ -165,6 +166,26 @@ class TrackActionsTest {
     }
 
     @Config(qualifiers = "w393dp-h852dp-xhdpi")
+    @Test fun emptyPlaylistSearchCanBeClearedAndSorted() {
+        runBlocking { playlists.create("Sort mix").also { playlists.add(it, tracks.reversed()) } }
+        compose.onNodeWithTag("tab_library").performClick()
+        waitText("Sort mix")
+        compose.onAllNodesWithText("Sort mix")[0].performClick()
+        waitText("Sort")
+        compose.onAllNodes(hasSetTextAction())[0].performTextInput("absent")
+        waitText("No matching tracks")
+        compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("Clear playlist search"))[0].performClick()
+        waitText("Song 3")
+        compose.onAllNodesWithText("Sort")[0].performClick()
+        waitText("Title")
+        compose.onAllNodesWithText("Title")[0].performClick()
+        compose.waitForIdle()
+        compose.onAllNodesWithText("Play")[0].performClick()
+        compose.waitUntil(5_000) { engine.state.value.queue.size == 3 }
+        assertEquals(tracks.map { it.id }, engine.state.value.queue.map { it.track.id })
+    }
+
+    @Config(qualifiers = "w393dp-h852dp-xhdpi")
     @Test fun selectingFilteredSongsDoesNotIncludeHiddenRows() {
         runBlocking { playlists.create("Filter mix").also { playlists.add(it, tracks) } }
         compose.onNodeWithTag("tab_library").performClick()
@@ -207,6 +228,41 @@ class TrackActionsTest {
         compose.waitUntil(5_000) {
             runBlocking { playlists.entries(id).first() }.map { it.track.title } == listOf("Song 2", "Song 3", "Song 1")
         }
+    }
+
+    @Config(qualifiers = "w393dp-h852dp-xhdpi")
+    @Test fun favoritesPlayOnlyMatchingTracksAndClearRestoresTheList() {
+        runBlocking { tracks.forEach { library.setFavorite(it, true) } }
+        compose.onNodeWithTag("tab_library").performClick()
+        waitText("Liked songs")
+        compose.onAllNodesWithText("Liked songs")[0].performClick()
+        waitText("Search tracks, artists or albums")
+        compose.onAllNodes(hasSetTextAction())[0].performTextInput("2")
+        compose.waitForIdle()
+        assertEquals(0, compose.onAllNodesWithText("Song 1").fetchSemanticsNodes().size)
+        compose.onAllNodesWithText("Play")[0].performClick()
+        compose.waitUntil(5_000) { engine.state.value.queue.size == 1 }
+        assertEquals("Song 2", engine.state.value.current?.title)
+        compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("Clear search"))[0].performClick()
+        waitText("Song 1")
+    }
+
+    @Config(qualifiers = "w393dp-h852dp-xhdpi")
+    @Test fun filteredQueuePlaysOriginalIndexAndKeepsHiddenSongs() {
+        compose.runOnUiThread { engine.play(tracks, 0) }
+        waitText("Song 1")
+        compose.onNodeWithTag("mini_player").performTouchInput { click(androidx.compose.ui.geometry.Offset(width * 0.12f, centerY)) }
+        waitText("Now playing")
+        compose.onAllNodesWithText("Now playing")[0].performClick()
+        waitText("Search the queue")
+        compose.onAllNodes(hasSetTextAction())[0].performTextInput("3")
+        compose.waitForIdle()
+        assertEquals(0, compose.onAllNodesWithText("Song 2").fetchSemanticsNodes().size)
+        compose.onAllNodesWithText("Song 3")[0].performClick()
+        compose.waitUntil(5_000) { engine.state.value.currentIndex == 2 }
+        assertEquals(3, engine.state.value.queue.size)
+        compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("Clear queue search"))[0].performClick()
+        waitText("Song 2")
     }
 
     @Config(qualifiers = "w393dp-h852dp-xhdpi")

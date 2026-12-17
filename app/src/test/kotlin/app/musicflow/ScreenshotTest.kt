@@ -11,6 +11,8 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.performTextInput
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
 import dagger.hilt.android.testing.HiltTestApplication
@@ -40,6 +42,8 @@ class ScreenshotTest {
     @javax.inject.Inject lateinit var playlists: app.musicflow.data.repositories.PlaylistRepository
     @javax.inject.Inject lateinit var library: app.musicflow.data.repositories.LibraryRepository
 
+    @javax.inject.Inject lateinit var settings: app.musicflow.data.repositories.SettingsRepository
+
     private val dir = System.getenv("MF_SCREENSHOTS")
 
     @Before fun setUp() {
@@ -54,6 +58,35 @@ class ScreenshotTest {
         val bmp = compose.onRoot().captureToImage().asAndroidBitmap()
         File(dir!!).mkdirs()
         File(dir, "$name.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
+    @Config(qualifiers = "pl-rPL-w360dp-h800dp-xhdpi")
+    @Test fun compactPolishPlaylist() {
+        val tracks = listOf("Rysa na szkle" to "Urszula", "Everlasting Love" to "Sandra", "Daj Mi Znać" to "Sobel").mapIndexed { i, (t, a) ->
+            app.musicflow.core.model.Track(app.musicflow.core.model.MediaId("url:https://example.com/$i.mp3"), t,
+                artists = listOf(app.musicflow.core.model.ArtistRef(null, a)), durationMs = 200_000)
+        }
+        val previous = kotlinx.coroutines.runBlocking { settings.current() }
+        try {
+            kotlinx.coroutines.runBlocking {
+                settings.setAccent(app.musicflow.core.model.AccentColor.BLUE)
+                settings.setAmoled(true)
+                playlists.add(playlists.create("Euphoric Videos"), tracks)
+            }
+            compose.runOnUiThread { engine.play(tracks, 0) }
+            compose.onNodeWithTag("tab_library").performClick()
+            compose.waitUntil(10_000) { compose.onAllNodesWithText("Euphoric Videos").fetchSemanticsNodes().isNotEmpty() }
+            compose.onAllNodesWithText("Euphoric Videos")[0].performClick()
+            compose.waitUntil(10_000) { compose.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().isNotEmpty() }
+            shot("playlist-pl")
+            compose.onAllNodes(hasSetTextAction())[0].performTextInput("sandra")
+            shot("filter-pl")
+        } finally {
+            kotlinx.coroutines.runBlocking {
+                settings.setAccent(previous.accent)
+                settings.setAmoled(previous.amoledBlack)
+            }
+        }
     }
 
     @Test fun mainScreens() {

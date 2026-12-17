@@ -71,4 +71,7 @@
     <string name="player_follow">Follow lyrics</string>
     <string name="player_clear_question">Clear the queue?</string>
     <string name="player_clear_explanation">Playback will stop and all entries (%1$d) will leave the queue. Your playlists will stay intact.</string>
+    <string name="player_search_queue">Search the queue</string>
+    <string name="player_reset_query">Clear queue search</string>
+    <string name="player_no_match">No matching tracks</string>
 </resources>
