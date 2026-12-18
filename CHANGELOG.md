@@ -6,6 +6,9 @@ versioning: [SemVer](https://semver.org).
 ## Unreleased
 
 ### Android
+- Optional Invidious server (Settings → Music providers, off by default): when YouTube refuses your
+  network with its bot check, the same video plays through that server, which YouTube sees instead
+  of your address. The server's operator sees which videos are played (PRIVACY.md).
 - Fewer YouTube requests, since bursts from one address trigger its bot check: Home is rebuilt at
   most every 30 minutes on start and when the network returns (pull to refresh still reloads),
   at most three catalogue requests run at once (stream requests are not held back), artist

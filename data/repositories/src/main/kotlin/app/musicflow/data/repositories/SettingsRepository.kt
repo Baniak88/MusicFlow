@@ -18,11 +18,24 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import javax.inject.Inject
 import javax.inject.Singleton
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 private val Context.settingsStore: DataStore<Preferences> by preferencesDataStore("settings")
 
 /** User preferences, persisted with Jetpack DataStore. */
 @Singleton
+/**
+ * "yewtu.be", "https://inv.example.org/" → "https://yewtu.be", "https://inv.example.org".
+ * Plain HTTP and anything that is not a host name are refused (empty result).
+ */
+fun invidiousOrigin(input: String): String {
+    val t = input.trim().removeSuffix("/")
+    if (t.isEmpty() || t.startsWith("http://", ignoreCase = true)) return ""
+    val url = (if (t.contains("://")) t else "https://$t").toHttpUrlOrNull() ?: return ""
+    if (url.scheme != "https" || url.host.isBlank() || !url.host.contains('.')) return ""
+    return "https://" + url.host + (if (url.port != 443) ":" + url.port else "")
+}
+
 class SettingsRepository internal constructor(private val store: DataStore<Preferences>) {
     @Inject constructor(@ApplicationContext context: Context) : this(context.settingsStore)
 
@@ -96,6 +109,7 @@ class SettingsRepository internal constructor(private val store: DataStore<Prefe
         val diagnostics = booleanPreferencesKey("diagnostics_enabled")
         val buffer = stringPreferencesKey("buffer_profile")
         val country = stringPreferencesKey("content_country")
+        val invidious = stringPreferencesKey("invidious_instance")
         val updates = booleanPreferencesKey("check_updates")
         val autoInstall = booleanPreferencesKey("auto_install_updates")
     }
@@ -135,6 +149,7 @@ class SettingsRepository internal constructor(private val store: DataStore<Prefe
             diagnosticsEnabled = p[K.diagnostics] ?: d.diagnosticsEnabled,
             bufferProfile = p.enum(K.buffer, d.bufferProfile),
             contentCountry = p[K.country] ?: d.contentCountry,
+            invidiousInstance = p[K.invidious] ?: d.invidiousInstance,
             checkUpdates = p[K.updates] ?: d.checkUpdates,
             autoInstallUpdates = p[K.autoInstall] ?: d.autoInstallUpdates,
         )
@@ -172,6 +187,13 @@ class SettingsRepository internal constructor(private val store: DataStore<Prefe
     suspend fun setHistoryEnabled(v: Boolean) { store.edit { it[K.history] = v } }
     suspend fun setDiagnosticsEnabled(v: Boolean) { store.edit { it[K.diagnostics] = v } }
     suspend fun setBufferProfile(v: BufferProfile) { store.edit { it[K.buffer] = v.name } }
+    /** Stores [v] as an HTTPS origin ("https://host"), or clears it; returns what was stored. */
+    suspend fun setInvidiousInstance(v: String): String {
+        val origin = invidiousOrigin(v)
+        store.edit { if (origin.isEmpty()) it.remove(K.invidious) else it[K.invidious] = origin }
+        return origin
+    }
+
     suspend fun setContentCountry(v: String) { store.edit { it[K.country] = v.uppercase().take(2) } }
 
     companion object {

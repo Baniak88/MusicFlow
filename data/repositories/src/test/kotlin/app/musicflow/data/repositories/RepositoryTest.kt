@@ -104,6 +104,18 @@ class RepositoryTest {
         assertThat(after.last().track.id).isEqualTo(fake.track(3).id)
     }
 
+    @Test fun invidiousServerIsStoredAsHttpsOrigin() = runTest {
+        assertThat(invidiousOrigin("yewtu.be")).isEqualTo("https://yewtu.be")
+        assertThat(invidiousOrigin(" https://inv.example.org/ ")).isEqualTo("https://inv.example.org")
+        assertThat(invidiousOrigin("https://inv.example.org:8443/feed")).isEqualTo("https://inv.example.org:8443")
+        assertThat(invidiousOrigin("http://inv.example.org")).isEmpty()
+        assertThat(invidiousOrigin("localhost")).isEmpty()
+        assertThat(settings.setInvidiousInstance("inv.example.org")).isEqualTo("https://inv.example.org")
+        assertThat(settings.current().invidiousInstance).isEqualTo("https://inv.example.org")
+        settings.setInvidiousInstance("")
+        assertThat(settings.current().invidiousInstance).isEmpty()
+    }
+
     @Test fun rememberedAlternativeIsForgottenWhenTheSourceChoiceChanges() = runTest {
         assertThat(settings.alternativeFor("yt:video").first()).isNull()
         settings.setAlternative("yt:video", "yt:topic")

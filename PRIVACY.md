@@ -49,6 +49,7 @@ no HTTPS, while *Radio: allow unencrypted stations* is on (see the table).
 | `stream-cdn-1.open.fm` (after a playback token from `open.fm/api/user/token`), `*.rmfstream.pl`, `liveradio.timesa.pl`, logo hosts (`openfm-upload-api.wphcdn.cloud`, `www.rmfon.pl`, `static.rmf.pl`, `cdn.music.smcloud.net`); RMF ON station pages (`www.rmfon.pl/stacja/<name>`, read at most once a week to find each station's picture) | Playing / showing those channels | Standard streaming / image request |
 | `musicbrainz.org`, `coverartarchive.org`, `archive.org` | MusicBrainz enabled: searching it, opening its albums/artists, artist pages (artist name lookup), album covers | Search terms, artist names, MusicBrainz ids; User-Agent with the app version |
 | `api.audius.co` and the Audius content nodes it redirects to (`*.audius.co` and artist-run nodes listed by Audius) | Audius provider enabled: searching Audius, opening artists/playlists, playing Audius tracks; also the automatic fallback below | Search terms, track/user/playlist ids, the app name `MusicFlow`; no account |
+| The Invidious server you enter (Settings → *Invidious server*; off and empty by default) | Only when YouTube refuses your network with its bot check: the track's own video is fetched through that server instead | The YouTube video id of the track, the requested format; no account, cookies or identifiers. **The server's operator can see which videos you play.** Only HTTPS addresses are accepted |
 | `soundcloud.com`, `api-v2.soundcloud.com`, `api-widget.soundcloud.com`, `a-v2.sndcdn.com`, `*.sndcdn.com`, `playback.media-streaming.soundcloud.cloud` | SoundCloud provider enabled: searching SoundCloud, opening and playing SoundCloud tracks | Search terms, track/set/user links, locale; no account |
 
 Requests carry a generic browser or client User-Agent; no identifiers, cookies or tokens are
@@ -61,7 +62,8 @@ YouTube connections. The same applies to SoundCloud and Audius (separate switche
 **Automatic fallback.** When a track cannot play from its own source (removed, region-locked,
 or YouTube's "confirm you're not a bot" check, common behind a VPN), MusicFlow searches the
 other enabled sources (on-device music, then SoundCloud, then Audius) for the same artist and
-title. Only those sources receive that search, and only while their switch is on.
+title. Only those sources receive that search, and only while their switch is on. After a bot
+check, a YouTube track first goes to your Invidious server, if you entered one (see the table).
 
 ## Permissions
 

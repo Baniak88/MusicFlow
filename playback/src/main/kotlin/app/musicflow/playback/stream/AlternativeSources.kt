@@ -38,6 +38,7 @@ class AlternativeSources @Inject constructor(
     private val local: LocalMusicProvider,
     private val diagnostics: DiagnosticsLog,
     private val settings: app.musicflow.data.repositories.SettingsRepository,
+    private val invidious: app.musicflow.data.providers.invidious.InvidiousStreams,
 ) {
     /**
      * @param singleFile only sources whose audio is one file (downloads cannot save HLS segments);
@@ -45,7 +46,7 @@ class AlternativeSources @Inject constructor(
      */
     suspend fun find(track: Track, error: ProviderError, quality: AudioQuality, singleFile: Boolean = false): ResolvedStream? =
         withTimeoutOrNull(TOTAL_MS) {
-            (if (singleFile) null else onDevice(track)) ?: online(track, error, quality, singleFile)
+            (if (singleFile) null else onDevice(track)) ?: viaInvidious(track, error, quality) ?: online(track, error, quality, singleFile)
         }
 
     /**
@@ -69,6 +70,25 @@ class AlternativeSources @Inject constructor(
             }
             null
         } catch (e: Exception) {
+            null
+        }
+    }
+
+    /**
+     * YouTube refused this network (bot check): the very same video through the user's Invidious
+     * server, when one is set. No matching needed, and it works for every video the server can play.
+     */
+    private suspend fun viaInvidious(track: Track, error: ProviderError, quality: AudioQuality): ResolvedStream? {
+        if (track.id.providerId != ProviderIds.YOUTUBE_MUSIC) return null
+        if (error !is ProviderError.RateLimited || !error.botCheck) return null
+        val origin = settings.current().invidiousInstance.ifEmpty { return null }
+        return try {
+            withTimeoutOrNull(PER_SOURCE_MS) { invidious.resolve(origin, track.id, track.id.key, quality) }
+                ?.also { diagnostics.w("stream", "Fallback: ${track.id} plays through Invidious after: ${error.message}") }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: ProviderError) {
+            diagnostics.w("stream", "Invidious could not play ${track.id}: ${e::class.simpleName}: ${e.message}")
             null
         }
     }
