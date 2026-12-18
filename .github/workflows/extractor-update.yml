@@ -77,6 +77,9 @@ jobs:
           if [ $code -eq 0 ]; then echo "status=ok" >> "$GITHUB_OUTPUT"
           elif grep -qE "RateLimited|SignInConfirmNotBot|not a bot|CAPTCHA" live.log; then echo "status=inconclusive" >> "$GITHUB_OUTPUT"
           else echo "status=broken" >> "$GITHUB_OUTPUT"; fi
+          # First reported cause, for the issue (one line).
+          why=$(grep -m1 -oE "Got error [A-Z_]+: \"[^\"]*\"|[A-Za-z]+Exception: .{0,120}" live.log | tr -d '`' || true)
+          echo "why=${why}" >> "$GITHUB_OUTPUT"
           tail -40 live.log
 
       - name: Choose candidate
@@ -110,6 +113,11 @@ jobs:
           if [ $live -ne 0 ] && grep -qE "RateLimited|SignInConfirmNotBot|not a bot|CAPTCHA" live2.log; then live=inconclusive; fi
           echo "unit=$unit" >> "$GITHUB_OUTPUT"
           echo "live=$live" >> "$GITHUB_OUTPUT"
+          # Why the candidate failed: the first compiler error or failing test, else the live error.
+          why=""
+          if [ $unit -ne 0 ]; then why=$(grep -m1 -E "^e: |> .*FAILED$" unit.log | sed 's#file://[^ ]*/MusicFlow/##' | cut -c1-200 | tr -d '`' || true); fi
+          if [ -z "$why" ] && [ "$live" != "0" ]; then why=$(grep -m1 -oE "Got error [A-Z_]+: \"[^\"]*\"|[A-Za-z]+Exception: .{0,120}" live2.log | tr -d '`' || true); fi
+          echo "why=${why}" >> "$GITHUB_OUTPUT"
           # Releases from upstream are accepted when unit tests pass and live tests pass or are
           # inconclusive (CI IP blocked). A dev snapshot must pass the live tests.
           if [ $unit -eq 0 ] && { [ "$live" = "0" ] || { [ "$live" = "inconclusive" ] && [ "${{ steps.pick.outputs.reason }}" = "new upstream release" ]; }; }; then
@@ -132,11 +140,15 @@ jobs:
 
       - name: Report failure as an issue
         if: (steps.test.outputs.ok == 'false') || (steps.pick.outputs.candidate == '' && steps.live.outputs.status == 'broken')
+        # Log text goes through env, never into the script itself.
+        env:
+          WHY_LIVE: ${{ steps.live.outputs.why }}
+          WHY_CAND: ${{ steps.test.outputs.why }}
         run: |
           title="YouTube provider needs attention (NewPipe Extractor)"
-          body=$(printf 'Automatic check on %s.\n\n- Shipped extractor: `%s`\n- Latest release: `%s`, dev: `%s`\n- Live status of shipped version: **%s**\n- Candidate tried: `%s` (%s) → unit=%s live=%s\n\nRun: %s/%s/actions/runs/%s' \
+          body=$(printf 'Automatic check on %s.\n\n- Shipped extractor: `%s`\n- Latest release: `%s`, dev: `%s`\n- Live status of shipped version: **%s**\n- Live error of shipped version: %s\n- Candidate tried: `%s` (%s) → unit=%s live=%s\n- Candidate failure: %s\n\nRun: %s/%s/actions/runs/%s' \
             "$(date -u +%F)" "${{ steps.v.outputs.current }}" "${{ steps.v.outputs.latest }}" "${{ steps.v.outputs.dev }}" \
-            "${{ steps.live.outputs.status }}" "${{ steps.pick.outputs.candidate }}" "${{ steps.pick.outputs.reason }}" \
-            "${{ steps.test.outputs.unit }}" "${{ steps.test.outputs.live }}" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID")
+            "${{ steps.live.outputs.status }}" "${WHY_LIVE:-none}" "${{ steps.pick.outputs.candidate }}" "${{ steps.pick.outputs.reason }}" \
+            "${{ steps.test.outputs.unit }}" "${{ steps.test.outputs.live }}" "${WHY_CAND:-none}" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID")
           existing=$(gh issue list --state open --search "$title in:title" --json number --jq '.[0].number' || true)
           if [ -n "$existing" ]; then gh issue comment "$existing" --body "$body"; else gh issue create --title "$title" --body "$body"; fi

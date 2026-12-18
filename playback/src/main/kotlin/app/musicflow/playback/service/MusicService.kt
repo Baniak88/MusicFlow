@@ -132,8 +132,9 @@ class MusicService : MediaLibraryService() {
         settings = kotlinx.coroutines.runBlocking { settingsRepo.current() }
 
         streams = StreamRepository(
-            // A downloaded track plays from its saved file (works offline); others from the source.
-            resolveRemote = { id, q -> downloads.localStream(id) ?: registry.callFor(id, "resolve") { p -> p.streams?.resolve(id, q) ?: throw ProviderError.NotSupported() } },
+            // A downloaded track plays from its saved file (works offline); a track its source
+            // refused for good plays from the remembered match; others from the source.
+            resolveRemote = { id, q -> downloads.localStream(id) ?: alternatives.remembered(id, q) ?: registry.callFor(id, "resolve") { p -> p.streams?.resolve(id, q) ?: throw ProviderError.NotSupported() } },
             quality = ::currentQuality,
             diagnostics = diagnostics,
             // Whole search within the resolver's 45 s limit (else the error would look like a network drop).

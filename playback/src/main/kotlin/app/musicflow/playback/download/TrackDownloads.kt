@@ -121,7 +121,7 @@ class TrackDownloads internal constructor(
     ) : this(
         dir = File(context.filesDir, "downloads"),
         client = client,
-        resolve = { id, q -> registry.callFor(id, "download") { p -> p.streams?.resolve(id, q) ?: throw ProviderError.NotSupported() } },
+        resolve = { id, q -> alternatives.remembered(id, q, singleFile = true) ?: registry.callFor(id, "download") { p -> p.streams?.resolve(id, q) ?: throw ProviderError.NotSupported() } },
         quality = { settings.current().qualityWifi },
         diagnostics = diagnostics,
         scope = scope,

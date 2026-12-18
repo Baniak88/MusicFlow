@@ -5,6 +5,12 @@ versioning: [SemVer](https://semver.org).
 
 ## Unreleased
 
+### Android
+- Remember the matching upload that replaced an age-restricted, region-locked or paid track, so it
+  plays at once next time and downloads use it too. Never replace an explicit song with its clean edit.
+- Build with the upcoming NewPipe Extractor release, which turns its item collectors into Kotlin classes.
+- The extractor check names the first compiler error or YouTube error in its GitHub issue.
+
 ## [2.0.1] - 2026-12-17
 
 ### Android
