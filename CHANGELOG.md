@@ -5,6 +5,8 @@ versioning: [SemVer](https://semver.org).
 
 ## Unreleased
 
+## [2.0.2] - 2026-12-18
+
 ### Android
 - Remember the matching upload that replaced an age-restricted, region-locked or paid track, so it
   plays at once next time and downloads use it too. Never replace an explicit song with its clean edit.
