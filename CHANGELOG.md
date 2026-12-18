@@ -5,6 +5,8 @@ versioning: [SemVer](https://semver.org).
 
 ## Unreleased
 
+## [2.0.5] - 2026-12-18
+
 ### Android
 - A YouTube track refused by the bot check with no replacement is skipped like an unavailable track,
   instead of being retried every two seconds without end.
