@@ -5,6 +5,11 @@ versioning: [SemVer](https://semver.org).
 
 ## Unreleased
 
+### Android
+- Look for a replacement in YouTube Music, SoundCloud and Audius at once, and try matching uploads
+  side by side, preferring the artist's audio release: a replacement plays after the slowest
+  source (at most 12 s) instead of after every source in turn (up to 36 s).
+
 ## [2.0.3] - 2026-12-18
 
 ### Android
