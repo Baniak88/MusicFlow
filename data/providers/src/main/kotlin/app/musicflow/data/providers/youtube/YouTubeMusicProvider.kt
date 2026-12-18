@@ -24,6 +24,7 @@ import app.musicflow.data.providers.api.StreamResolver
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import org.schabi.newpipe.extractor.InfoItem
@@ -91,7 +92,13 @@ class YouTubeMusicProvider(
         return ServiceList.YouTube
     }
 
-    private suspend fun <T> io(op: String, block: () -> T): T = withContext(Dispatchers.IO) {
+    /** Spreads bursts (a Home rebuild sends dozens of requests) so they don't arrive all at once. */
+    private val catalogueCalls = kotlinx.coroutines.sync.Semaphore(MAX_CATALOGUE_CALLS)
+
+    private suspend fun <T> io(op: String, block: () -> T): T =
+        if (op == "resolve") ioNow(op, block) else catalogueCalls.withPermit { ioNow(op, block) }
+
+    private suspend fun <T> ioNow(op: String, block: () -> T): T = withContext(Dispatchers.IO) {
         try {
             block()
         } catch (c: kotlinx.coroutines.CancellationException) {
@@ -444,7 +451,9 @@ class YouTubeMusicProvider(
 
     companion object {
         private const val MERGED = "merged:"
-        const val BOT_CHECK_PAUSE_MS = 3 * 60_000L
+        const val BOT_CHECK_PAUSE_MS = 10 * 60_000L
+        /** Catalogue requests (search, pages, related) in flight at once; stream requests are not limited. */
+        private const val MAX_CATALOGUE_CALLS = 3
         private const val NONE = "-"
 
         /** True for sped-up/slowed/8D/etc. re-uploads, including letter-spaced spellings. */

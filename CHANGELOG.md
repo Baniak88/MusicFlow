@@ -6,6 +6,11 @@ versioning: [SemVer](https://semver.org).
 ## Unreleased
 
 ### Android
+- Fewer YouTube requests, since bursts from one address trigger its bot check: Home is rebuilt at
+  most every 30 minutes on start and when the network returns (pull to refresh still reloads),
+  at most three catalogue requests run at once (stream requests are not held back), artist
+  suggestions fetch eight artist pages instead of sixteen, and after a bot check YouTube streams
+  pause for ten minutes (or until the network changes).
 - After five bot checks in a row YouTube pauses for a minute; tracks refused meanwhile are now
   skipped like other bot-checked tracks, instead of being retried as a network error.
 

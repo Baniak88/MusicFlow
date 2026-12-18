@@ -156,7 +156,8 @@ class HomeRepository @Inject constructor(
             .mapNotNull { t -> t.artists.firstOrNull()?.let { a -> a.id?.let { Artist(MediaId(it), a.name, null) } } }
             .filter { TextMatching.normalize(it.name) !in profile.favoriteArtistKeys }
             .filterNot { it.name.endsWith("VEVO", ignoreCase = true) } // video channels, not the artist's page
-            .distinctBy { it.id }.take(16)
+            // Each candidate costs an artist-page request: eight are enough for the shelf of ten.
+            .distinctBy { it.id }.take(8)
             .map { a -> async { kotlinx.coroutines.withTimeoutOrNull(8_000) { runCatching { catalog.artist(a.id) }.getOrNull() } } }
             .awaitAll().filterNotNull()
             // An artist has releases on their page; personal and fan channels have none.
