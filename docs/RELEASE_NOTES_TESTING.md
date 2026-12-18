@@ -3,10 +3,11 @@
 Zainstaluj plik `MusicFlow-<wersja>.apk` na obecną wersję albo zaktualizuj w aplikacji
 (Ustawienia → Aktualizacje). Biblioteka, playlisty, pobrane utwory i ustawienia zostają.
 
-### Nowości w wersji 2.0.5
+### Nowości w wersji 2.0.6
 
-- Gdy YouTube blokuje Twoją sieć, a utwór nie ma zamiennika w innym źródle, aplikacja go pomija i gra następny (najwyżej 5 z rzędu), zamiast bez końca próbować co 2 sekundy.
-- Komunikat o blokadzie („potwierdź, że nie jesteś botem”) wyjaśnia, co zrobić na danych komórkowych: przełączyć na Wi-Fi albo włączyć i wyłączyć tryb samolotowy.
+- Mniej zapytań do YouTube, które mogą wywoływać blokadę „potwierdź, że nie jesteś botem”. Ekran główny odświeża się sam najwyżej co 30 minut (przeciągnięcie w dół nadal odświeża od razu). Aplikacja wysyła mniej zapytań naraz, a po blokadzie robi 10 minut przerwy dla YouTube albo czeka na zmianę sieci.
+- Nowe ustawienie: Ustawienia → Dostawcy muzyki → „Serwer Invidious (zapas dla YouTube)”, domyślnie wyłączone. Gdy YouTube zablokuje Twoją sieć, ten sam utwór zagra przez wpisany serwer. Właściciel serwera widzi, czego słuchasz. Serwer wybierz z listy docs.invidious.io/instances.
+- Gdy YouTube jest wstrzymany po kilku blokadach z rzędu, utwór od razu szuka zamiennika albo jest pomijany, zamiast być ponawianym.
 
 ### Funkcje MusicFlow
 - Źródła: YouTube Music, SoundCloud, Audius, radio (Radio Browser, Open FM, RMF ON, ESKA),

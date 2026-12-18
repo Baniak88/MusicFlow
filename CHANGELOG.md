@@ -5,6 +5,8 @@ versioning: [SemVer](https://semver.org).
 
 ## Unreleased
 
+## [2.0.6] - 2026-12-18
+
 ### Android
 - Optional Invidious server (Settings → Music providers, off by default): when YouTube refuses your
   network with its bot check, the same video plays through that server, which YouTube sees instead
