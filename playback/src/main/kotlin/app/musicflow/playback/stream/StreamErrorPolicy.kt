@@ -23,6 +23,7 @@ object StreamErrorClassifier {
     fun canAutoAdvance(id: app.musicflow.core.model.MediaId?): Boolean =
         id?.providerId != app.musicflow.core.model.ProviderIds.RADIO
 
+    @androidx.annotation.OptIn(UnstableApi::class)
     fun decide(error: Throwable, attempt: Int, isOnline: Boolean = true): LoadDecision {
         val root = generateSequence(error) { it.cause }.toList()
         root.firstNotNullOfOrNull { it as? StreamResolutionException }?.let { e ->
