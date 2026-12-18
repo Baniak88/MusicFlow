@@ -3,11 +3,10 @@
 Zainstaluj plik `MusicFlow-<wersja>.apk` na obecną wersję albo zaktualizuj w aplikacji
 (Ustawienia → Aktualizacje). Biblioteka, playlisty, pobrane utwory i ustawienia zostają.
 
-### Nowości w wersji 2.0.4
+### Nowości w wersji 2.0.5
 
-- Gdy YouTube blokuje Twoją sieć („potwierdź, że nie jesteś botem” – zdarza się na danych komórkowych), aplikacja nie ponawia już próśb do YouTube. Od razu szuka tego samego utworu w innym źródle, a przez 3 minuty (albo do zmiany sieci, np. na Wi-Fi) kolejne utwory też od razu korzystają z zamiennika.
-- Zamiennik szukany jest jednocześnie w YouTube Music, SoundCloud i Audius, a nie po kolei. Oczekiwanie spada z ponad 30 sekund do kilku–kilkunastu.
-- Zamiennik z SoundCloud zaczyna grać od razu, zamiast po około minucie nieudanych prób.
+- Gdy YouTube blokuje Twoją sieć, a utwór nie ma zamiennika w innym źródle, aplikacja go pomija i gra następny (najwyżej 5 z rzędu), zamiast bez końca próbować co 2 sekundy.
+- Komunikat o blokadzie („potwierdź, że nie jesteś botem”) wyjaśnia, co zrobić na danych komórkowych: przełączyć na Wi-Fi albo włączyć i wyłączyć tryb samolotowy.
 
 ### Funkcje MusicFlow
 - Źródła: YouTube Music, SoundCloud, Audius, radio (Radio Browser, Open FM, RMF ON, ESKA),

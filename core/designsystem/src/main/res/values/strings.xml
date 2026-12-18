@@ -17,7 +17,7 @@
     <string name="mf_error_unknown">An unexpected error occurred.</string>
     <string name="mf_provider_disabled">Online music is turned off. Enable YouTube Music in Settings → Providers.</string>
     <string name="mf_error_restricted_drm">This SoundCloud track is DRM-protected and cannot be played here (no identical recording found on YouTube Music). Skipping.</string>
-    <string name="mf_error_bot_check">YouTube refuses to play from this connection (it asks to confirm you are not a bot). This usually happens through a VPN: turn the VPN off for YouTube Music, exclude MusicFlow in your VPN app (split tunnelling), or pick another VPN server.</string>
+    <string name="mf_error_bot_check">YouTube refuses to play over this connection (it asks to confirm you\'re not a bot). On mobile data many phones share one address: switch to Wi-Fi, or turn airplane mode on and off to get a new address. With a VPN, exclude MusicFlow or pick another server. The block usually lifts within a few hours.</string>
     <string name="ds_downloaded">Downloaded</string>
     <string name="mf_move_up">Move up</string>
     <string name="mf_move_down">Move down</string>

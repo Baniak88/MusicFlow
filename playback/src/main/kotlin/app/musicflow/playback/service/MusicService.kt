@@ -545,7 +545,10 @@ class MusicService : MediaLibraryService() {
         if (canAdvance && classified.isTransient && !connectivity.current().isConnected && skipToDownloaded()) {
             return // offline: play on from the next downloaded track instead of waiting
         }
-        if (classified.isTransient) {
+        // A bot check refuses this IP and no replacement played: retrying the same track only loops
+        // (each retry fails at once and starts recovery over). Skip it like an unavailable track.
+        val ipBlocked = classified is ProviderError.RateLimited && classified.botCheck
+        if (classified.isTransient && !ipBlocked) {
             // Network drop or expired URL: retry the same item when (or while) online.
             networkRetryJob = scope.launch {
                 repeat(6) { attempt ->
