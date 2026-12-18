@@ -55,6 +55,26 @@ class TextMatchingTest {
         assertThat(TextMatching.isReliableMatch("---", "AB", null, "...", "AB", null)).isFalse()
     }
 
+    @Test fun musicVideoTitlesSplitIntoArtistAndSong() {
+        val video = TextMatching.songTitle("Eminem - Lose Yourself (Official Music Video)", "Eminem")
+        assertThat(video).isEqualTo(TextMatching.SongTitle("Eminem", "Lose Yourself (Official Music Video)", isVideo = true))
+        assertThat(TextMatching.searchTitle(video.title)).isEqualTo("Lose Yourself")
+        // Fan upload: the real artist is in the title, not the channel name.
+        assertThat(TextMatching.songTitle("Bayer Full – Majteczki w kropeczki", "Disco Polo Kanał").artist).isEqualTo("Bayer Full")
+        // Catalogue titles with a version tail and hyphenated names stay whole.
+        assertThat(TextMatching.songTitle("Bohemian Rhapsody - Remastered 2011", "Queen")).isEqualTo(TextMatching.SongTitle("Queen", "Bohemian Rhapsody - Remastered 2011", isVideo = false))
+        assertThat(TextMatching.songTitle("Powiedz mi co czujesz", "D-Bomb").artist).isEqualTo("D-Bomb")
+        assertThat(TextMatching.searchTitle("Będę z Tobą (Teledysk) feat. Ktoś")).isEqualTo("Będę z Tobą")
+    }
+
+    @Test fun musicVideoMatchesItsAudioReleaseWithinAMinute() {
+        val video = TextMatching.songTitle("Eminem - Lose Yourself (Official Music Video)", "Eminem")
+        val audio = TextMatching.songTitle("Lose Yourself", "Eminem")
+        assertThat(TextMatching.isReliableMatch(video.title, video.artist, 370_000, audio.title, audio.artist, 326_000, 60_000)).isTrue()
+        assertThat(TextMatching.isReliableMatch(video.title, video.artist, 370_000, "Lose Yourself (Live)", "Eminem", 330_000, 60_000)).isFalse()
+        assertThat(TextMatching.isReliableMatch(video.title, video.artist, 370_000, audio.title, audio.artist, 200_000, 60_000)).isFalse()
+    }
+
     @Test fun explicitSongIsNotReplacedByItsCleanEdit() {
         for (edit in listOf("Clean", "Clean Version", "Censored")) {
             assertThat(TextMatching.isReliableMatch("Lose Yourself", "Eminem", 326_000, "Lose Yourself ($edit)", "Eminem", 326_000)).isFalse()
