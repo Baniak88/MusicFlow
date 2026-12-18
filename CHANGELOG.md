@@ -11,7 +11,8 @@ versioning: [SemVer](https://semver.org).
 - Home: the first digit of a mix's track count is no longer cut off by the card's rounded corner.
   Polish labels say "Mix" like YouTube Music.
 - Build with the upcoming NewPipe Extractor release, which turns its item collectors into Kotlin classes.
-- The extractor check names the first compiler error or YouTube error in its GitHub issue.
+- The extractor check names the first compiler error or YouTube error in its GitHub issue, and treats
+  YouTube's "This content isn't available" on CI runners as an IP block (the same build plays on phones).
 
 ## [2.0.1] - 2026-12-17
 

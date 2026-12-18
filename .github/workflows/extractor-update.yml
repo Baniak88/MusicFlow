@@ -67,6 +67,8 @@ jobs:
 
       # Live check of the version currently shipped. "inconclusive" = YouTube blocked the CI
       # machine's IP (bot check / rate limit), which says nothing about the extractor itself.
+      # Since December 2026 the visionOS client answers runners with UNPLAYABLE "This content
+      # isn't available" while the same build plays on phones: also an IP block.
       - name: Live check (current version)
         id: live
         run: |
@@ -75,7 +77,7 @@ jobs:
           code=$?
           set -e
           if [ $code -eq 0 ]; then echo "status=ok" >> "$GITHUB_OUTPUT"
-          elif grep -qE "RateLimited|SignInConfirmNotBot|not a bot|CAPTCHA" live.log; then echo "status=inconclusive" >> "$GITHUB_OUTPUT"
+          elif grep -qE "RateLimited|SignInConfirmNotBot|not a bot|CAPTCHA|UNPLAYABLE: \"This content isn.t available" live.log; then echo "status=inconclusive" >> "$GITHUB_OUTPUT"
           else echo "status=broken" >> "$GITHUB_OUTPUT"; fi
           # First reported cause, for the issue (one line).
           why=$(grep -m1 -oE "Got error [A-Z_]+: \"[^\"]*\"|[A-Za-z]+Exception: .{0,120}" live.log | tr -d '`' || true)
@@ -110,7 +112,7 @@ jobs:
           ./gradlew :data:providers:testDebugUnitTest --tests '*YouTubeLiveTest*' -PliveTests=true --console=plain > live2.log 2>&1; live=$?
           set -e
           tail -30 unit.log; tail -30 live2.log
-          if [ $live -ne 0 ] && grep -qE "RateLimited|SignInConfirmNotBot|not a bot|CAPTCHA" live2.log; then live=inconclusive; fi
+          if [ $live -ne 0 ] && grep -qE "RateLimited|SignInConfirmNotBot|not a bot|CAPTCHA|UNPLAYABLE: \"This content isn.t available" live2.log; then live=inconclusive; fi
           echo "unit=$unit" >> "$GITHUB_OUTPUT"
           echo "live=$live" >> "$GITHUB_OUTPUT"
           # Why the candidate failed: the first compiler error or failing test, else the live error.
