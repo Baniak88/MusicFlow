@@ -140,6 +140,9 @@ candidates are tried per source, and the whole search stays within 36 s. Each on
 Diagnostics log which source played. Plain rate limits and network errors are retried instead.
 Radio, local files and direct links are never replaced.
 
+* **Music videos:** an upload titled "Artist - Song (Official Video)" is searched as "Artist Song"
+  and matched to the song's audio release (e.g. the "Topic" upload) by artist, title and version,
+  with its length within a minute (intros and outros); other tracks keep the ±5 s rule.
 * **Clean edits:** a title marked *clean* or *censored* never replaces a song without that mark
   (and the other way round), so an explicit song is not swapped for its edited version.
 * **Remembered matches:** when the track itself is restricted (age, region, paid), the match that

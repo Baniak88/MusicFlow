@@ -11,7 +11,7 @@ import kotlin.math.min
  */
 object TextMatching {
     private val decorations = Regex(
-        """[(\[](?:official|lyrics?|lyric video|audio|video|visualizer|hd|hq|4k|remaster(?:ed)?(?: \d{4})?|explicit|clean)[^)\]]*[)\]]""",
+        """[(\[](?:official|lyrics?|lyric video|audio|video|teledysk|tekst|visualizer|hd|hq|4k|remaster(?:ed)?(?: \d{4})?|explicit|clean)[^)\]]*[)\]]""",
         RegexOption.IGNORE_CASE,
     )
     private val featuring = Regex("""\s+(?:feat\.?|ft\.?|featuring)\s+.*$""", RegexOption.IGNORE_CASE)
@@ -78,6 +78,31 @@ object TextMatching {
     private val version = Regex("""\b(live|remix|acoustic|instrumental|karaoke|cover|slowed|sped up|radio edit|extended mix|clean|censored)\b""")
     private fun versions(title: String) = version.findAll(nonAlnum.replace(title.lowercase(), " "))
         .map { it.value }.toSet()
+
+    private val dash = Regex("""\s+[-–—]\s+""")
+    private val videoMark = Regex("""official\s+(?:music\s+)?video|music\s+video|video\s*clip|teledysk|\bm/?v\b""", RegexOption.IGNORE_CASE)
+    private val versionTail = Regex("""^(?:\d{4}\s+)?(?:remaster(?:ed)?|live|remix|mix|edit|version|acoustic|demo|mono|stereo|bonus|single|radio)\b""", RegexOption.IGNORE_CASE)
+
+    /** [title] without decorations such as "(Official Video)" or "feat. …", case and accents kept: for search queries. */
+    fun searchTitle(title: String): String =
+        featuring.replace(decorations.replace(title, " "), "").replace(Regex("""\s+"""), " ").trim()
+
+    /** A song's artist and title as read from an upload's title, e.g. "Eminem - Lose Yourself (Official Video)". */
+    data class SongTitle(val artist: String?, val title: String, val isVideo: Boolean)
+
+    /**
+     * Splits upload titles written "Artist - Song" (music videos, fan uploads) into artist and song.
+     * "Song - Remastered 2011" style titles from the catalogue stay whole. [isVideo] marks titles
+     * of music videos, whose length often differs from the audio release (intro, outro).
+     */
+    fun songTitle(title: String, uploader: String?): SongTitle {
+        val video = videoMark.containsMatchIn(title)
+        val parts = title.split(dash, limit = 2).map { it.trim() }
+        if (parts.size == 2 && parts.all { normalize(it).isNotEmpty() } && !versionTail.containsMatchIn(parts[1])) {
+            return SongTitle(parts[0], parts[1], isVideo = true)
+        }
+        return SongTitle(uploader, title, video)
+    }
 
     /**
      * Whether two tracks can be considered the same recording. Used before falling back to an

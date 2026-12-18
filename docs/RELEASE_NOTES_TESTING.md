@@ -3,12 +3,10 @@
 Zainstaluj plik `MusicFlow-<wersja>.apk` na obecną wersję albo zaktualizuj w aplikacji
 (Ustawienia → Aktualizacje). Biblioteka, playlisty, pobrane utwory i ustawienia zostają.
 
-### Nowości w wersji 2.0.2
+### Nowości w wersji 2.0.3
 
-- Gdy utwór ma blokadę wiekową lub regionalną, aplikacja zapamiętuje pasującą wersję, która zagrała (np. oficjalne audio wykonawcy). Przy następnym odtworzeniu i pobieraniu gra ją od razu, bez ponownego szukania.
-- Utwór z wulgaryzmami (explicit) nigdy nie zostanie zastąpiony wersją ocenzurowaną („clean”).
-- Na ekranie głównym liczba utworów pod mixem nie jest już ucięta. Mixy nazywają się „Mix”, jak w YouTube Music.
-- Aplikacja jest przygotowana na kolejną wersję NewPipe Extractor, więc poprawki dla YouTube mogą trafiać do aplikacji automatycznie.
+- Teledyski z blokadą wiekową (np. „Wykonawca - Utwór (Official Video)”) częściej znajdują działającą wersję audio tego samego utworu. Aplikacja szuka po wykonawcy i tytule, a różnicę długości do minuty (intro, outro teledysku) uznaje za to samo nagranie, jeśli tytuł, wykonawca i wersja się zgadzają.
+- Znaleziona wersja jest zapamiętywana, więc przy kolejnym odtworzeniu gra od razu. Utwór explicit nie jest zastępowany wersją ocenzurowaną.
 
 ### Funkcje MusicFlow
 - Źródła: YouTube Music, SoundCloud, Audius, radio (Radio Browser, Open FM, RMF ON, ESKA),

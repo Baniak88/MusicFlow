@@ -1,6 +1,7 @@
 package app.musicflow.playback.stream
 
 import app.musicflow.core.common.DiagnosticsLog
+import app.musicflow.core.common.TextMatching
 import app.musicflow.core.model.AudioQuality
 import app.musicflow.core.model.MediaId
 import app.musicflow.core.model.MediaItemSummary
@@ -78,8 +79,17 @@ class AlternativeSources @Inject constructor(
 
     private suspend fun online(track: Track, error: ProviderError, quality: AudioQuality, singleFile: Boolean): ResolvedStream? {
         if (track.id.providerId !in FALLBACK_FOR) return null // radio, local files and links have no equivalent
-        val query = listOfNotNull(track.primaryArtist, track.title).joinToString(" ").trim()
+        // Music videos are titled "Artist - Song (Official Video)"; the audio release is just "Song"
+        // by the artist, and its length can differ from the video's by an intro or outro.
+        val song = TextMatching.songTitle(track.title, track.primaryArtist)
+        val query = listOfNotNull(song.artist, TextMatching.searchTitle(song.title)).joinToString(" ").trim()
         if (query.isEmpty()) return null
+        val tolerance = if (song.isVideo) VIDEO_DURATION_TOLERANCE_MS else 5_000L
+        fun matches(c: Track): Boolean {
+            if (StreamRepository.isReliableAlternative(track, c)) return true
+            val other = TextMatching.songTitle(c.title, c.primaryArtist)
+            return TextMatching.isReliableMatch(song.title, song.artist, track.durationMs, other.title, other.artist, c.durationMs, tolerance)
+        }
         val ipBlocked = error is ProviderError.RateLimited && error.botCheck
         val sources = buildList {
             if (!ipBlocked) add(ProviderIds.YOUTUBE_MUSIC)
@@ -95,7 +105,7 @@ class AlternativeSources @Inject constructor(
                 withTimeoutOrNull(PER_SOURCE_MS) {
                     val candidates = source.search?.search(query, SearchFilter.SONGS, null)?.items.orEmpty()
                         .filterIsInstance<MediaItemSummary.TrackItem>().map { it.track }.take(10)
-                        .filter { it.id != track.id && StreamRepository.isReliableAlternative(track, it) }
+                        .filter { it.id != track.id && matches(it) }
                     // A matching upload can be restricted too: try the next one.
                     candidates.take(3).firstNotNullOfOrNull { match ->
                         runCatching { source.streams?.resolve(match.id, quality) }
@@ -121,6 +131,8 @@ class AlternativeSources @Inject constructor(
         /** Within the player's 45 s resolver limit (else the error would look like a network drop). */
         const val TOTAL_MS = 36_000L
         const val PER_SOURCE_MS = 12_000L
+        /** A music video vs. its audio release: same title, artist and version, length within a minute. */
+        const val VIDEO_DURATION_TOLERANCE_MS = 60_000L
         private val FALLBACK_FOR = setOf(ProviderIds.YOUTUBE_MUSIC, ProviderIds.MUSICBRAINZ, ProviderIds.SOUNDCLOUD, ProviderIds.AUDIUS)
     }
 }

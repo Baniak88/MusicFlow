@@ -5,6 +5,13 @@ versioning: [SemVer](https://semver.org).
 
 ## Unreleased
 
+## [2.0.3] - 2026-12-18
+
+### Android
+- Age-restricted music videos ("Artist - Song (Official Video)") now find the song's audio release:
+  the search uses the song's own artist and title, and a length difference of up to a minute
+  (video intro or outro) is accepted for the same title, artist and version.
+
 ## [2.0.2] - 2026-12-18
 
 ### Android
