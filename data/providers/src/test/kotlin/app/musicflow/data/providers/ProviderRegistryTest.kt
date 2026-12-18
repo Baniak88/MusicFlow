@@ -58,6 +58,15 @@ class ProviderRegistryTest {
         assertThat(registry.call(a, "op") { "back" }).isEqualTo("back")
     }
 
+    @Test fun circuitOpenedByBotCheckKeepsReportingIt() = runTest {
+        repeat(5) { runCatching { registry.call(a, "op") { throw ProviderError.RateLimited("not a bot", botCheck = true) } } }
+        val e = runCatching { registry.call(a, "op") { 1 } }.exceptionOrNull()
+        assertThat((e as ProviderError.RateLimited).botCheck).isTrue()
+        now += 61_000
+        repeat(5) { runCatching { registry.call(a, "op") { throw java.io.IOException("down") } } }
+        assertThat(runCatching { registry.call(a, "op") { 1 } }.exceptionOrNull()).isInstanceOf(ProviderError.Network::class.java)
+    }
+
     @Test fun permanentErrorsDoNotDegradeProvider() = runTest {
         repeat(10) { runCatching { registry.call(a, "op") { throw ProviderError.Unavailable("removed") } } }
         val h = registry.health.value["a"]!!

@@ -52,6 +52,8 @@ class ProviderRegistry @Inject constructor(
 
     val all: List<MusicProvider> = providers.sortedWith(compareBy({ it.isExperimental }, { it.id }))
     private val disabled = MutableStateFlow<Set<String>>(emptySet())
+    /** Providers whose circuit opened on a bot check: fail-fast keeps saying so (see [call]). */
+    private val openedByBotCheck = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
 
     private val _health = MutableStateFlow(
         all.associate { it.id to ProviderHealth(it.id, it.displayName, it.isExperimental) },
@@ -105,6 +107,11 @@ class ProviderRegistry @Inject constructor(
     ): T {
         if (!isEnabled(provider.id)) throw ProviderError.NotSupported("${provider.displayName} is disabled")
         if (isOpen(provider.id)) {
+            // A bot check stays one while the circuit is open, so callers skip to a replacement
+            // or the next track instead of retrying a "network" error from the same IP.
+            if (provider.id in openedByBotCheck) {
+                throw ProviderError.RateLimited("${provider.displayName} blocked anonymous access from this IP", botCheck = true)
+            }
             throw ProviderError.Network("${provider.displayName} is temporarily unavailable; retrying later")
         }
         return try {
@@ -150,6 +157,9 @@ class ProviderRegistry @Inject constructor(
             }
             val failures = h.consecutiveFailures + 1
             val open = failures >= failureThreshold
+            if (open) {
+                if (error is ProviderError.RateLimited && error.botCheck) openedByBotCheck += providerId else openedByBotCheck -= providerId
+            }
             map + (providerId to h.copy(
                 status = if (open) ProviderStatus.UNAVAILABLE else ProviderStatus.DEGRADED,
                 consecutiveFailures = failures,

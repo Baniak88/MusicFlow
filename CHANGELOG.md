@@ -5,6 +5,10 @@ versioning: [SemVer](https://semver.org).
 
 ## Unreleased
 
+### Android
+- After five bot checks in a row YouTube pauses for a minute; tracks refused meanwhile are now
+  skipped like other bot-checked tracks, instead of being retried as a network error.
+
 ## [2.0.5] - 2026-12-18
 
 ### Android
