@@ -50,4 +50,11 @@ class StreamErrorClassifierTest {
         assertThat(StreamErrorClassifier.decide(StreamResolutionException(ProviderError.Restricted(ProviderError.Restricted.Reason.GEOGRAPHIC)), 1)).isEqualTo(LoadDecision.Fail)
         assertThat(StreamErrorClassifier.decide(IllegalStateException("bug"), 1)).isEqualTo(LoadDecision.Fail)
     }
+
+    @Test fun botCheckAndWrongContainerFailAtOnce() {
+        assertThat(StreamErrorClassifier.decide(StreamResolutionException(ProviderError.RateLimited("not a bot", botCheck = true)), 1)).isEqualTo(LoadDecision.Fail)
+        assertThat(StreamErrorClassifier.decide(StreamResolutionException(ProviderError.RateLimited("429")), 1)).isInstanceOf(LoadDecision.Retry::class.java)
+        val wrongType = androidx.media3.common.ParserException.createForMalformedContainer("no extractor", null)
+        assertThat(StreamErrorClassifier.decide(wrongType, 1)).isEqualTo(LoadDecision.Fail)
+    }
 }

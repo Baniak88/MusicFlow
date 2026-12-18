@@ -6,6 +6,12 @@ versioning: [SemVer](https://semver.org).
 ## Unreleased
 
 ### Android
+- YouTube's "confirm you're not a bot" check (it refuses every stream from an IP, often on mobile
+  data) is no longer retried: the track goes straight to its replacement, and for three minutes
+  (or until the network changes) further YouTube tracks do too, instead of waiting about 15 s each.
+  The player no longer retries such a track up to seven times.
+- A replacement served as HLS (SoundCloud) for a track queued as a file is re-queued after the first
+  failed read instead of after seven retries (about 70 s).
 - Look for a replacement in YouTube Music, SoundCloud and Audius at once, and try matching uploads
   side by side, preferring the artist's audio release: a replacement plays after the slowest
   source (at most 12 s) instead of after every source in turn (up to 36 s).

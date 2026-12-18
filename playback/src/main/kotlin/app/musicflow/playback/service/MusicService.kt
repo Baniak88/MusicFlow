@@ -596,6 +596,8 @@ class MusicService : MediaLibraryService() {
         scope.launch {
             connectivity.status.collect { status ->
                 diagnostics.i("network", "Network: ${status.type} metered=${status.isMetered}")
+                // Another network has another IP: a bot check from the previous one may not apply.
+                (registry.byId(app.musicflow.core.model.ProviderIds.YOUTUBE_MUSIC) as? app.musicflow.data.providers.youtube.YouTubeMusicProvider)?.onNetworkChanged()
                 prepareNext()
                 if (status.isConnected && player.playerError != null) {
                     val err = runtime.status.value.lastError
