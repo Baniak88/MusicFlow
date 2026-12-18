@@ -5,6 +5,8 @@ versioning: [SemVer](https://semver.org).
 
 ## Unreleased
 
+## [2.0.4] - 2026-12-18
+
 ### Android
 - YouTube's "confirm you're not a bot" check (it refuses every stream from an IP, often on mobile
   data) is no longer retried: the track goes straight to its replacement, and for three minutes
