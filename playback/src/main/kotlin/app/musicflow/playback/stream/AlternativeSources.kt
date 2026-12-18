@@ -2,6 +2,7 @@ package app.musicflow.playback.stream
 
 import app.musicflow.core.common.DiagnosticsLog
 import app.musicflow.core.model.AudioQuality
+import app.musicflow.core.model.MediaId
 import app.musicflow.core.model.MediaItemSummary
 import app.musicflow.core.model.ProviderError
 import app.musicflow.core.model.ProviderIds
@@ -24,6 +25,9 @@ import javax.inject.Singleton
  * Order: an on-device copy; another upload of the song on YouTube Music (e.g. the artist's
  * "Topic" audio, rarely age-restricted when the music video is; skipped after a bot check,
  * which refuses the whole IP); SoundCloud; Audius.
+ *
+ * A match found after a restriction of the track itself (age, region, paid) is remembered
+ * per track ([remembered]), so later plays and downloads go straight to it.
  */
 @Singleton
 class AlternativeSources @Inject constructor(
@@ -40,6 +44,31 @@ class AlternativeSources @Inject constructor(
         withTimeoutOrNull(TOTAL_MS) {
             (if (singleFile) null else onDevice(track)) ?: online(track, error, quality, singleFile)
         }
+
+    /**
+     * The remembered replacement of [id], resolved without asking [id]'s own source again.
+     * Forgotten when it fails for good; null when there is none or its source is switched off.
+     */
+    suspend fun remembered(id: MediaId, quality: AudioQuality, singleFile: Boolean = false): ResolvedStream? {
+        val alt = MediaId.parseOrNull(settings.alternativeFor(id.value).first()) ?: return null
+        if (alt == id || !registry.isEnabled(alt.providerId)) return null
+        val source = registry.byId(alt.providerId)?.streams ?: return null
+        return try {
+            source.resolve(alt, quality)
+                .takeIf { !singleFile || (!it.isHls && !it.isLive) }
+                ?.also { diagnostics.i("stream", "Remembered alternative: $id plays from $alt") }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: ProviderError) {
+            if (!e.isTransient) {
+                settings.setAlternative(id.value, null)
+                diagnostics.w("stream", "Remembered alternative $alt for $id no longer plays: ${e.message}")
+            }
+            null
+        } catch (e: Exception) {
+            null
+        }
+    }
 
     private suspend fun onDevice(track: Track): ResolvedStream? = runCatching {
         if (track.id.providerId == ProviderIds.LOCAL || !local.hasPermission()) return null
@@ -73,7 +102,12 @@ class AlternativeSources @Inject constructor(
                             .onFailure { if (it is CancellationException) throw it }
                             .getOrNull()
                             ?.takeIf { !singleFile || (!it.isHls && !it.isLive) }
-                            ?.also { diagnostics.w("stream", "Fallback: ${track.id} plays from ${source.displayName} (${match.id}) after: ${error.message}") }
+                            ?.also {
+                                diagnostics.w("stream", "Fallback: ${track.id} plays from ${source.displayName} (${match.id}) after: ${error.message}")
+                                // Only a refusal of this very track (age, region, paid): a bot check, rate limit or
+                                // "not available" can come from the whole network and pass with time.
+                                if (error is ProviderError.Restricted) settings.setAlternative(track.id.value, match.id.value)
+                            }
                     }
                 }
             }.onFailure { if (it is CancellationException) throw it }.getOrNull()

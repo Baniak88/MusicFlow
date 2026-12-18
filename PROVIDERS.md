@@ -140,6 +140,14 @@ candidates are tried per source, and the whole search stays within 36 s. Each on
 Diagnostics log which source played. Plain rate limits and network errors are retried instead.
 Radio, local files and direct links are never replaced.
 
+* **Clean edits:** a title marked *clean* or *censored* never replaces a song without that mark
+  (and the other way round), so an explicit song is not swapped for its edited version.
+* **Remembered matches:** when the track itself is restricted (age, region, paid), the match that
+  played is saved per track (`SettingsRepository.alternativeFor`). Later plays, prefetches and
+  downloads resolve it directly, without the refused request or a new search. It is forgotten
+  when it fails for good or when another source is chosen for the track in the library.
+  A bot check or "not available" is never remembered: it can come from the whole network.
+
 ## Offline downloads
 
 `playback/download/TrackDownloads`.

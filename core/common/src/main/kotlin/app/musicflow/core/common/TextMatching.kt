@@ -74,7 +74,8 @@ object TextMatching {
         return 1.0 - levenshtein(x, y).toDouble() / longest
     }
 
-    private val version = Regex("""\b(live|remix|acoustic|instrumental|karaoke|cover|slowed|sped up|radio edit|extended mix)\b""")
+    // "clean" / "censored" mark edited lyrics: an explicit song is never replaced by its edit.
+    private val version = Regex("""\b(live|remix|acoustic|instrumental|karaoke|cover|slowed|sped up|radio edit|extended mix|clean|censored)\b""")
     private fun versions(title: String) = version.findAll(nonAlnum.replace(title.lowercase(), " "))
         .map { it.value }.toSet()
 

@@ -489,7 +489,12 @@ private fun MixCard(mix: Mix, onPlay: () -> Unit) {
             )
         }
         Spacer(Modifier.height(6.dp))
-        Text(pluralStringResource(R.plurals.home_tracks, mix.tracks.size, mix.tracks.size), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        // Inset from the card's rounded clip, which would otherwise cut off the first digit.
+        Text(
+            pluralStringResource(R.plurals.home_tracks, mix.tracks.size, mix.tracks.size),
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = 8.dp, end = 8.dp, bottom = 6.dp),
+        )
     }
 }
 

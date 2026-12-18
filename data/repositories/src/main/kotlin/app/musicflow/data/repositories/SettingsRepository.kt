@@ -31,6 +31,21 @@ class SettingsRepository internal constructor(private val store: DataStore<Prefe
     suspend fun setFallback(id: String, provider: String?) {
         store.edit { prefs ->
             if (provider == null) prefs.remove(fallbackKey(id)) else prefs[fallbackKey(id)] = provider
+            // A new source choice must not keep replaying the match found under the old one.
+            prefs.remove(alternativeKey(id))
+        }
+    }
+
+    /**
+     * The media id that reliably replaced a track its own source refuses for good (e.g. an
+     * age-restricted music video replaced by the artist's audio upload), so later plays skip the
+     * refused request and the search.
+     */
+    private fun alternativeKey(id: String) = stringPreferencesKey("altmatch_$id")
+    fun alternativeFor(id: String) = store.data.map { it[alternativeKey(id)] }
+    suspend fun setAlternative(id: String, alternativeId: String?) {
+        store.edit { prefs ->
+            if (alternativeId == null) prefs.remove(alternativeKey(id)) else prefs[alternativeKey(id)] = alternativeId
         }
     }
 

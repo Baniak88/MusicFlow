@@ -54,4 +54,12 @@ class TextMatchingTest {
         assertThat(TextMatching.isReliableMatch(song, "Ann", null, song, "Joanne", null)).isFalse()
         assertThat(TextMatching.isReliableMatch("---", "AB", null, "...", "AB", null)).isFalse()
     }
+
+    @Test fun explicitSongIsNotReplacedByItsCleanEdit() {
+        for (edit in listOf("Clean", "Clean Version", "Censored")) {
+            assertThat(TextMatching.isReliableMatch("Lose Yourself", "Eminem", 326_000, "Lose Yourself ($edit)", "Eminem", 326_000)).isFalse()
+        }
+        assertThat(TextMatching.isReliableMatch("Lose Yourself (Explicit)", "Eminem", 326_000, "Lose Yourself", "Eminem - Topic", 327_000)).isTrue()
+        assertThat(TextMatching.isReliableMatch("Clean", "Taylor Swift", 271_000, "Clean", "Taylor Swift", 271_000)).isTrue()
+    }
 }

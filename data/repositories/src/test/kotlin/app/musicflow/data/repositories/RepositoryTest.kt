@@ -104,6 +104,17 @@ class RepositoryTest {
         assertThat(after.last().track.id).isEqualTo(fake.track(3).id)
     }
 
+    @Test fun rememberedAlternativeIsForgottenWhenTheSourceChoiceChanges() = runTest {
+        assertThat(settings.alternativeFor("yt:video").first()).isNull()
+        settings.setAlternative("yt:video", "yt:topic")
+        assertThat(settings.alternativeFor("yt:video").first()).isEqualTo("yt:topic")
+        settings.setFallback("yt:video", "au")
+        assertThat(settings.alternativeFor("yt:video").first()).isNull()
+        settings.setAlternative("yt:video", "yt:topic")
+        settings.setAlternative("yt:video", null)
+        assertThat(settings.alternativeFor("yt:video").first()).isNull()
+    }
+
     @Test fun radioHistoryIsBoundedAndCleared() = runTest {
         repeat(120) { library.announce("Song $it") }
         library.announce("Song 119")

@@ -302,7 +302,9 @@ class SoundCloudProvider(
     override suspend fun related(seed: MediaId, limit: Int): List<Track> {
         if (seed.providerId != SoundCloudIds.TRACK) return emptyList()
         return io("related") {
-            extractor(seed).relatedItems?.items.orEmpty()
+            // getItems() as a call: NewPipe's dev branch makes InfoItemsCollector a Kotlin class,
+            // where `items` is no longer a synthetic property.
+            extractor(seed).relatedItems?.getItems().orEmpty()
                 .filterIsInstance<StreamInfoItem>().mapNotNull(SoundCloudMapper::track)
                 .filter { it.id != seed && (it.durationMs ?: 180_000L) in 60_000L..900_000L }
                 .distinctBy { TextMatching.trackKey(it.title, it.primaryArtist) }

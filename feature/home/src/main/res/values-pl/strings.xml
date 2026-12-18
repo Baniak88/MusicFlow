@@ -10,8 +10,8 @@
     <string name="home_recently_played">Ostatnio odtwarzane</string>
     <string name="home_quick_picks">Szybki wybór</string>
     <string name="home_for_you">Dla Ciebie</string>
-    <string name="home_your_mixes">Twoje miksy</string>
-    <string name="home_mix_title">Miks: %1$s</string>
+    <string name="home_your_mixes">Twoje mixy</string>
+    <string name="home_mix_title">Mix: %1$s</string>
     <string name="home_recommended_albums">Polecane albumy</string>
     <string name="home_favorite_artists">Twoi ulubieni wykonawcy</string>
     <string name="home_on_repeat">W kółko</string>
@@ -50,6 +50,6 @@
     <string name="home_new_year">Nowości w tym roku</string>
     <string name="home_new_sub">Od wykonawców, których słuchasz</string>
     <string name="home_mixes_title">Polecenia mogą lepiej pasować do Twojego gustu</string>
-    <string name="home_mixes_body">YouTube w UE pokazuje miksy utworów dopiero po zgodzie na pliki cookie. Bez nich polecenia pochodzą ze zwykłych „powiązanych filmów”.</string>
-    <string name="home_mixes_action">Włącz miksy YouTube Music w Ustawieniach</string>
+    <string name="home_mixes_body">YouTube w UE pokazuje mixy utworów dopiero po zgodzie na pliki cookie. Bez nich polecenia pochodzą ze zwykłych „powiązanych filmów”.</string>
+    <string name="home_mixes_action">Włącz mixy YouTube Music w Ustawieniach</string>
 </resources>
