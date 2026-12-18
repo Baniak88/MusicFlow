@@ -327,7 +327,28 @@ class YouTubeMusicProvider(
 
     override fun canResolve(id: MediaId) = id.providerId == YouTubeIds.TRACK
 
-    override suspend fun resolve(id: MediaId, quality: AudioQuality): ResolvedStream = io("resolve") {
+    /**
+     * After a bot check YouTube refuses every stream from this IP for a while: later tracks go
+     * straight to their replacement instead of asking again (each refused request costs seconds).
+     */
+    @Volatile private var botCheckUntil = 0L
+
+    override suspend fun resolve(id: MediaId, quality: AudioQuality): ResolvedStream {
+        if (System.currentTimeMillis() < botCheckUntil) {
+            throw ProviderError.RateLimited("YouTube temporarily blocked anonymous access from this IP", botCheck = true)
+        }
+        return try {
+            resolveStream(id, quality)
+        } catch (e: ProviderError.RateLimited) {
+            if (e.botCheck) botCheckUntil = System.currentTimeMillis() + BOT_CHECK_PAUSE_MS
+            throw e
+        }
+    }
+
+    /** A new network (e.g. Wi-Fi after mobile data) has another IP: YouTube may play again. */
+    fun onNetworkChanged() { botCheckUntil = 0L }
+
+    private suspend fun resolveStream(id: MediaId, quality: AudioQuality): ResolvedStream = io("resolve") {
         val extractor = service().getStreamExtractor(YouTubeIds.watchUrl(id.key))
         extractor.fetchPage()
         val loudness = YouTubeLoudness.read(extractor)
@@ -423,6 +444,7 @@ class YouTubeMusicProvider(
 
     companion object {
         private const val MERGED = "merged:"
+        const val BOT_CHECK_PAUSE_MS = 3 * 60_000L
         private const val NONE = "-"
 
         /** True for sped-up/slowed/8D/etc. re-uploads, including letter-spaced spellings. */

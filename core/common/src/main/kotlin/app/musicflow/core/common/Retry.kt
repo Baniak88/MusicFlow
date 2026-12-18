@@ -11,7 +11,8 @@ import kotlin.random.Random
  * Exponential backoff with optional jitter.
  *
  * Only [ProviderError.isTransient] failures are retried; permanent errors (unavailable,
- * restricted, authentication, parsing) fail immediately so we never loop forever.
+ * restricted, authentication, parsing) fail immediately so we never loop forever, and so does a
+ * bot check ([ProviderError.RateLimited.botCheck]), which retrying from the same IP won't pass.
  */
 data class RetryPolicy(
     val maxAttempts: Int = 4,
@@ -59,7 +60,9 @@ suspend fun <T> retrying(
             throw c
         } catch (t: Throwable) {
             val error = t as? ProviderError ?: classify(t)
-            if (!error.isTransient || attempt >= policy.maxAttempts) throw error
+            // "Confirm you're not a bot" refuses this IP: asking again from it only adds waiting.
+            val ipBlocked = error is ProviderError.RateLimited && error.botCheck
+            if (!error.isTransient || ipBlocked || attempt >= policy.maxAttempts) throw error
             val wait = policy.delayFor(error, attempt)
             onRetry(attempt, error, wait)
             sleep(wait)

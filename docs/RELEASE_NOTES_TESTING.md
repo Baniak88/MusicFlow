@@ -3,10 +3,11 @@
 Zainstaluj plik `MusicFlow-<wersja>.apk` na obecną wersję albo zaktualizuj w aplikacji
 (Ustawienia → Aktualizacje). Biblioteka, playlisty, pobrane utwory i ustawienia zostają.
 
-### Nowości w wersji 2.0.3
+### Nowości w wersji 2.0.4
 
-- Teledyski z blokadą wiekową (np. „Wykonawca - Utwór (Official Video)”) częściej znajdują działającą wersję audio tego samego utworu. Aplikacja szuka po wykonawcy i tytule, a różnicę długości do minuty (intro, outro teledysku) uznaje za to samo nagranie, jeśli tytuł, wykonawca i wersja się zgadzają.
-- Znaleziona wersja jest zapamiętywana, więc przy kolejnym odtworzeniu gra od razu. Utwór explicit nie jest zastępowany wersją ocenzurowaną.
+- Gdy YouTube blokuje Twoją sieć („potwierdź, że nie jesteś botem” – zdarza się na danych komórkowych), aplikacja nie ponawia już próśb do YouTube. Od razu szuka tego samego utworu w innym źródle, a przez 3 minuty (albo do zmiany sieci, np. na Wi-Fi) kolejne utwory też od razu korzystają z zamiennika.
+- Zamiennik szukany jest jednocześnie w YouTube Music, SoundCloud i Audius, a nie po kolei. Oczekiwanie spada z ponad 30 sekund do kilku–kilkunastu.
+- Zamiennik z SoundCloud zaczyna grać od razu, zamiast po około minucie nieudanych prób.
 
 ### Funkcje MusicFlow
 - Źródła: YouTube Music, SoundCloud, Audius, radio (Radio Browser, Open FM, RMF ON, ESKA),

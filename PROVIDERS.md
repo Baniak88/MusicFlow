@@ -133,8 +133,10 @@ an alternative. `MusicService` tries, in order:
    age-restricted when the music video is. Skipped after a bot check, which refuses the whole IP;
 3. SoundCloud, then Audius.
 
-Switched-off sources are skipped, and so is the failing track itself. Up to three matching
-candidates are tried per source, and the whole search stays within 36 s. Each online source gets one search
+Switched-off sources are skipped, and so is the failing track itself. All sources are searched
+at once, and up to three matching candidates per source are resolved at once (the artist's audio
+release before other uploads); the first source in the order above that plays wins. A source gets
+at most 12 s, and the whole search stays within 36 s. Each online source gets one search
 (`artist title`, 15 s limit). Its result is accepted only for a reliable match:
 `StreamRepository.isReliableAlternative`, which compares title, artist and duration (±5 s).
 Diagnostics log which source played. Plain rate limits and network errors are retried instead.

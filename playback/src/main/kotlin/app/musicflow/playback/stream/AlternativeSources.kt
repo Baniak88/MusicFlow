@@ -13,6 +13,8 @@ import app.musicflow.core.model.Track
 import app.musicflow.data.providers.local.LocalMusicProvider
 import app.musicflow.data.providers.registry.ProviderRegistry
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.flow.first
 import javax.inject.Inject
@@ -97,31 +99,47 @@ class AlternativeSources @Inject constructor(
             add(ProviderIds.AUDIUS)
         }
         val preferred = settings.fallbackFor(track.id.value).first()
-        for (sourceId in sources.sortedByDescending { it == preferred }) {
-            if (!registry.isEnabled(sourceId)) continue
-            if (sourceId == track.id.providerId && sourceId != ProviderIds.YOUTUBE_MUSIC) continue
-            val source = registry.byId(sourceId) ?: continue
-            val stream = runCatching {
-                withTimeoutOrNull(PER_SOURCE_MS) {
-                    val candidates = source.search?.search(query, SearchFilter.SONGS, null)?.items.orEmpty()
-                        .filterIsInstance<MediaItemSummary.TrackItem>().map { it.track }.take(10)
-                        .filter { it.id != track.id && matches(it) }
-                    // A matching upload can be restricted too: try the next one.
-                    candidates.take(3).firstNotNullOfOrNull { match ->
-                        runCatching { source.streams?.resolve(match.id, quality) }
-                            .onFailure { if (it is CancellationException) throw it }
-                            .getOrNull()
-                            ?.takeIf { !singleFile || (!it.isHls && !it.isLive) }
-                            ?.also {
-                                diagnostics.w("stream", "Fallback: ${track.id} plays from ${source.displayName} (${match.id}) after: ${error.message}")
-                                // Only a refusal of this very track (age, region, paid): a bot check, rate limit or
-                                // "not available" can come from the whole network and pass with time.
-                                if (error is ProviderError.Restricted) settings.setAlternative(track.id.value, match.id.value)
+        val ordered = sources.sortedByDescending { it == preferred }.filter { sourceId ->
+            registry.isEnabled(sourceId) && (sourceId != track.id.providerId || sourceId == ProviderIds.YOUTUBE_MUSIC)
+        }.mapNotNull { registry.byId(it) }
+        // All sources are asked at once and their candidates resolved at once: the wait is the
+        // slowest source's (≤ PER_SOURCE_MS), not their sum. The first source in order that
+        // plays wins; the others are cancelled.
+        val found = coroutineScope {
+            val attempts = ordered.map { source ->
+                async {
+                    runCatching {
+                        withTimeoutOrNull(PER_SOURCE_MS) {
+                            val candidates = source.search?.search(query, SearchFilter.SONGS, null)?.items.orEmpty()
+                                .filterIsInstance<MediaItemSummary.TrackItem>().map { it.track }.take(10)
+                                .filter { it.id != track.id && matches(it) }
+                                // The artist's own audio release before other uploads (also often restricted).
+                                .sortedBy { if (TextMatching.songTitle(it.title, it.primaryArtist).isVideo) 1 else 0 }
+                            // A matching upload can be restricted too: the others are tried alongside.
+                            val tries = candidates.take(3).map { match ->
+                                async {
+                                    runCatching { source.streams?.resolve(match.id, quality) }
+                                        .onFailure { if (it is CancellationException) throw it }
+                                        .getOrNull()
+                                        ?.takeIf { !singleFile || (!it.isHls && !it.isLive) }
+                                        ?.let { match to it }
+                                }
                             }
-                    }
+                            // The rest is cancelled, or this scope would wait for it until the timeout.
+                            tries.firstNotNullOfOrNull { it.await() }.also { tries.forEach { t -> t.cancel() } }
+                        }
+                    }.onFailure { if (it is CancellationException) throw it }.getOrNull()?.let { (match, stream) -> Triple(source, match, stream) }
                 }
-            }.onFailure { if (it is CancellationException) throw it }.getOrNull()
-            if (stream != null) return stream
+            }
+            attempts.firstNotNullOfOrNull { it.await() }.also { attempts.forEach { a -> a.cancel() } }
+        }
+        if (found != null) {
+            val (source, match, stream) = found
+            diagnostics.w("stream", "Fallback: ${track.id} plays from ${source.displayName} (${match.id}) after: ${error.message}")
+            // Only a refusal of this very track (age, region, paid): a bot check, rate limit or
+            // "not available" can come from the whole network and pass with time.
+            if (error is ProviderError.Restricted) settings.setAlternative(track.id.value, match.id.value)
+            return stream
         }
         diagnostics.i("stream", "No reliable alternative for ${track.id} (${track.title})")
         return null

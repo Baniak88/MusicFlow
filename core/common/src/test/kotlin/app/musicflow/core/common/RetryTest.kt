@@ -38,6 +38,15 @@ class RetryTest {
         assertThat(calls).isEqualTo(1)
     }
 
+    @Test fun botCheckIsNotRetried() = runTest {
+        var calls = 0
+        val e = runCatching {
+            retrying(noJitter, sleep = {}) { calls++; throw ProviderError.RateLimited("not a bot", botCheck = true) }
+        }.exceptionOrNull()
+        assertThat((e as ProviderError.RateLimited).botCheck).isTrue()
+        assertThat(calls).isEqualTo(1)
+    }
+
     @Test fun givesUpAfterMaxAttempts() = runTest {
         var calls = 0
         val e = runCatching { retrying(noJitter, sleep = {}) { calls++; throw java.io.IOException("down") } }.exceptionOrNull()

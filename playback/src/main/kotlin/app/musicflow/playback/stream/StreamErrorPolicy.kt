@@ -23,11 +23,16 @@ object StreamErrorClassifier {
     fun canAutoAdvance(id: app.musicflow.core.model.MediaId?): Boolean =
         id?.providerId != app.musicflow.core.model.ProviderIds.RADIO
 
+    @androidx.annotation.OptIn(UnstableApi::class)
     fun decide(error: Throwable, attempt: Int, isOnline: Boolean = true): LoadDecision {
         val root = generateSequence(error) { it.cause }.toList()
         root.firstNotNullOfOrNull { it as? StreamResolutionException }?.let { e ->
-            return if (e.error.isTransient && attempt < network.maxAttempts) LoadDecision.Retry(network.delayFor(e.error, attempt)) else LoadDecision.Fail
+            val ipBlocked = e.error is ProviderError.RateLimited && (e.error as ProviderError.RateLimited).botCheck
+            return if (e.error.isTransient && !ipBlocked && attempt < network.maxAttempts) LoadDecision.Retry(network.delayFor(e.error, attempt)) else LoadDecision.Fail
         }
+        // The data is in another container than queued (e.g. an HLS replacement for a file item):
+        // reading it again cannot help; the player re-queues it with the right type at once.
+        if (root.any { it is androidx.media3.common.ParserException }) return LoadDecision.Fail
         root.firstNotNullOfOrNull { it as? HttpDataSource.InvalidResponseCodeException }?.let { e ->
             return when (e.responseCode) {
                 // Signed URL expired or was revoked: resolve a fresh URL, at most twice.
