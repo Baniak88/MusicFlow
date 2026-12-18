@@ -5,6 +5,11 @@ versioning: [SemVer](https://semver.org).
 
 ## Unreleased
 
+### Android
+- A YouTube track refused by the bot check with no replacement is skipped like an unavailable track,
+  instead of being retried every two seconds without end.
+- The bot-check message also explains shared mobile-data addresses (switch to Wi-Fi or toggle airplane mode).
+
 ## [2.0.4] - 2026-12-18
 
 ### Android
