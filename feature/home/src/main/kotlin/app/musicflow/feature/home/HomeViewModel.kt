@@ -86,25 +86,32 @@ class HomeViewModel @Inject constructor(
     val refreshing: StateFlow<Boolean> = _refreshing
 
     init {
-        refresh()
+        refresh(force = false)
         // Throttled to once every 6 h and a no-op when disabled in Settings.
         viewModelScope.launch { updates.check() }
         // Reload when we come back online or the provider is toggled.
         viewModelScope.launch {
-            connectivity.status.map { it.isConnected }.distinctUntilChanged().drop(1).collect { if (it) refresh() }
+            connectivity.status.map { it.isConnected }.distinctUntilChanged().drop(1).collect { if (it) refresh(force = false) }
         }
         viewModelScope.launch {
             settings.settings.map { Triple(it.youtubeProviderEnabled, it.discoveryMode, it.youtubeConsent) }.distinctUntilChanged().drop(1).collect { refresh() }
         }
     }
 
-    fun refresh() {
+    /**
+     * Rebuilds Home from the providers. Without [force] (app start, network back), a Home built
+     * less than [FRESH_MS] ago is kept: each rebuild sends dozens of YouTube requests, and
+     * bursts from one address are what YouTube's bot check reacts to.
+     */
+    fun refresh(force: Boolean = true) {
         viewModelScope.launch {
             val s0 = settings.current()
             // Instant start: the last Home is shown at once and replaced when the fresh one is ready.
             if (_online.value !is OnlineState.Loaded && s0.youtubeProviderEnabled) {
                 home.cached()?.let { _online.value = OnlineState.Loaded(it) }
             }
+            val shown = (_online.value as? OnlineState.Loaded)?.home
+            if (!force && s0.youtubeProviderEnabled && shown != null && System.currentTimeMillis() - shown.builtAt in 0 until FRESH_MS) return@launch
             if (_online.value is OnlineState.Loaded) _refreshing.value = true else _online.value = OnlineState.Loading
             val s = settings.current()
             _online.value = if (!s.youtubeProviderEnabled) OnlineState.Disabled else app.musicflow.core.common.runCatchingCancellable { home.load() }.fold(
@@ -114,6 +121,10 @@ class HomeViewModel @Inject constructor(
             )
             _refreshing.value = false
         }
+    }
+
+    private companion object {
+        const val FRESH_MS = 30 * 60_000L
     }
 
     fun play(tracks: List<Track>, index: Int = 0, source: String? = null) = playback.play(tracks, index, source = source)

@@ -156,6 +156,9 @@ fun SettingsScreen(contentPadding: PaddingValues, vm: SettingsViewModel = hiltVi
             }
         }
         if (s.youtubeProviderEnabled) item { Toggle(stringResource(R.string.set_yt_consent), stringResource(R.string.set_yt_consent_desc), s.youtubeConsent, vm::setYouTubeConsent) }
+        if (s.youtubeProviderEnabled) item {
+            Clickable(stringResource(R.string.set_invidious), s.invidiousInstance.removePrefix("https://").ifEmpty { stringResource(R.string.set_invidious_off) }) { dialog = "invidious" }
+        }
         if (s.radioProviderEnabled) item { Toggle(stringResource(R.string.set_radio_http), stringResource(R.string.set_radio_http_desc), s.radioAllowHttp, vm::setRadioHttp) }
         item { Text(stringResource(R.string.set_providers_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp)) }
         item { Clickable(stringResource(R.string.set_country), s.contentCountry.ifEmpty { stringResource(R.string.set_country_auto) }) { dialog = "country" } }
@@ -225,6 +228,7 @@ fun SettingsScreen(contentPadding: PaddingValues, vm: SettingsViewModel = hiltVi
         )
         "crossfade" -> CrossfadeDialog(s.crossfadeSeconds, { dialog = null }, vm::setCrossfade)
         "country" -> CountryDialog(s.contentCountry, { dialog = null }, vm::setCountry)
+        "invidious" -> InvidiousDialog(s.invidiousInstance, { dialog = null }, vm::setInvidious)
         "clear_cache" -> Confirm(stringResource(R.string.set_clear_cache), stringResource(R.string.set_clear_cache_desc), { dialog = null }, vm::clearCache)
         "clear_history" -> Confirm(stringResource(R.string.set_clear_history), stringResource(R.string.set_clear_history_desc), { dialog = null }, vm::clearHistory)
         "clear_search" -> Confirm(stringResource(R.string.set_clear_search), null, { dialog = null }, vm::clearSearchHistory)
@@ -370,6 +374,29 @@ private fun CountryDialog(current: String, onDismiss: () -> Unit, onSet: (String
         text = { Column { Text(stringResource(R.string.set_country_desc)); OutlinedTextField(text, { text = it.take(2).uppercase() }, singleLine = true, placeholder = { Text("PL") }) } },
         confirmButton = { TextButton(onClick = { onSet(text); onDismiss() }) { Text(stringResource(R.string.set_save)) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.set_close)) } },
+    )
+}
+
+/** Settings → Music providers: the user's own Invidious server for when YouTube blocks the network. */
+@Composable
+private fun InvidiousDialog(current: String, onDismiss: () -> Unit, onSet: (String) -> Unit) {
+    var text by rememberSaveable { mutableStateOf(current.removePrefix("https://")) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.set_invidious)) },
+        text = {
+            Column {
+                Text(stringResource(R.string.set_invidious_desc))
+                OutlinedTextField(text, { text = it.trim() }, singleLine = true, placeholder = { Text("invidious.example.org") })
+            }
+        },
+        confirmButton = { TextButton(onClick = { onSet(text); onDismiss() }) { Text(stringResource(R.string.set_save)) } },
+        dismissButton = {
+            Row {
+                if (current.isNotEmpty()) TextButton(onClick = { onSet(""); onDismiss() }) { Text(stringResource(R.string.set_invidious_turn_off)) }
+                TextButton(onClick = onDismiss) { Text(stringResource(R.string.set_close)) }
+            }
+        },
     )
 }
 

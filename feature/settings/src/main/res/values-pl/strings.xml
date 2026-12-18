@@ -141,4 +141,9 @@
     <string name="set_download_wifi_desc">Pobieranie czeka na Wi-Fi (lub inną sieć bez limitu) zamiast używać danych komórkowych.</string>
     <string name="set_yt_consent">Mixy YouTube Music (zgoda na pliki cookie YouTube)</string>
     <string name="set_yt_consent_desc">W UE YouTube pokazuje swoje mixy („radio” utworu) dopiero po zgodzie na pliki cookie. Po włączeniu MusicFlow wysyła tę zgodę w zapytaniach do YouTube. Lepsze polecenia i autoodtwarzanie; nic więcej nie jest wysyłane.</string>
+    <string name="set_invidious">Serwer Invidious (zapas dla YouTube)</string>
+    <string name="set_invidious_off">Wyłączony</string>
+    <string name="set_invidious_turn_off">Wyłącz</string>
+    <string name="set_invidious_invalid">Wpisz adres HTTPS serwera, np. invidious.example.org</string>
+    <string name="set_invidious_desc">Gdy YouTube blokuje Twoją sieć („potwierdź, że nie jesteś botem”), MusicFlow odtwarza ten sam utwór przez ten serwer Invidious: YouTube widzi adres serwera zamiast Twojego. Właściciel serwera widzi, jakich utworów słuchasz. Publiczne serwery pojawiają się i znikają; wybierz z listy docs.invidious.io/instances taki, który ma włączone API. Utwory z blokadą wiekową nie zagrają też przez Invidious.</string>
 </resources>

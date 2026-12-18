@@ -50,6 +50,11 @@ data class UserSettings(
     val diagnosticsEnabled: Boolean = true,
     val bufferProfile: BufferProfile = BufferProfile.BALANCED,
     val contentCountry: String = "",
+    /**
+     * HTTPS address of an Invidious server chosen by the user (empty = off). When YouTube refuses
+     * this network (bot check), the same video is played through that server.
+     */
+    val invidiousInstance: String = "",
     /** Periodically check GitHub Releases for a newer version (no account, no identifiers). */
     val checkUpdates: Boolean = true,
     /** Download, verify and install newer builds in the background (Android may ask once). */

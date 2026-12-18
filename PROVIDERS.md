@@ -153,6 +153,22 @@ Radio, local files and direct links are never replaced.
   when it fails for good or when another source is chosen for the track in the library.
   A bot check or "not available" is never remembered: it can come from the whole network.
 
+## Invidious (optional backup for YouTube)
+
+`data/providers/invidious/InvidiousStreams`. Off until the user enters a server in Settings →
+Music providers (HTTPS only, stored as its origin).
+
+* **When:** a YouTube track fails with the bot check (`RateLimited.botCheck`). `AlternativeSources`
+  then asks the server for the same video before searching other sources: no matching needed.
+* **Request:** `GET <server>/api/v1/videos/<id>?local=true`. With `local=true` the audio is proxied
+  by the server, so YouTube sees the server's address. Audio-only `adaptiveFormats` with an HTTPS
+  address are used, chosen by the quality cap like YouTube's own; relative addresses are resolved
+  against the server.
+* **Limits:** public servers come and go and are often bot-checked themselves (reported as a bot
+  check again, so the other sources are tried next). Age-restricted videos do not play there either.
+  The server's operator sees the played video ids (PRIVACY.md).
+* **Tests:** `InvidiousParserTest` (formats, quality, error taxonomy). No live test: servers change.
+
 ## Offline downloads
 
 `playback/download/TrackDownloads`.

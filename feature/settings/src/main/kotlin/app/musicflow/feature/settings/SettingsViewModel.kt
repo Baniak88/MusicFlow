@@ -115,6 +115,10 @@ class SettingsViewModel @Inject constructor(
     fun setMusicBrainz(v: Boolean) = viewModelScope.launch { repo.setMusicBrainzEnabled(v); registry.setEnabled("mbr", v) }
     fun setHistory(v: Boolean) = viewModelScope.launch { repo.setHistoryEnabled(v) }
     fun setDiagnostics(v: Boolean) = viewModelScope.launch { repo.setDiagnosticsEnabled(v) }
+    fun setInvidious(v: String) = viewModelScope.launch {
+        val stored = repo.setInvidiousInstance(v)
+        if (v.isNotBlank() && stored.isEmpty()) _events.emit(SettingsEvent.Message(R.string.set_invidious_invalid))
+    }
     fun setCountry(v: String) = viewModelScope.launch { repo.setContentCountry(v); _events.emit(SettingsEvent.Message(R.string.set_applies_after_restart)) }
 
     fun setLanguage(tag: String) = viewModelScope.launch {

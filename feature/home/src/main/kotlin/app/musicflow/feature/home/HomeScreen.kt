@@ -105,7 +105,7 @@ fun HomeScreen(contentPadding: PaddingValues, vm: HomeViewModel = hiltViewModel(
     val continueList = local.continueListening.ifEmpty { local.recentlyPlayed.take(9) }
     val continueLabel = stringResource(R.string.home_continue_listening)
 
-    PullToRefreshBox(isRefreshing = refreshing, onRefresh = vm::refresh, modifier = Modifier.fillMaxSize()) {
+    PullToRefreshBox(isRefreshing = refreshing, onRefresh = { vm.refresh() }, modifier = Modifier.fillMaxSize()) {
         val listState = androidx.compose.foundation.lazy.rememberLazyListState()
         app.musicflow.core.designsystem.navigation.ScrollToTopOnReselect(listState)
         LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = contentPadding) {
@@ -145,13 +145,13 @@ fun HomeScreen(contentPadding: PaddingValues, vm: HomeViewModel = hiltViewModel(
                         h.newReleases.isEmpty() && h.discover.isEmpty()
                     if (empty && h.failures.isNotEmpty()) {
                         // Every online section failed: say so instead of silently showing nothing.
-                        item(key = "error") { ErrorState(errorMessage(h.failures.first()), onRetry = vm::refresh) }
+                        item(key = "error") { ErrorState(errorMessage(h.failures.first()), onRetry = { vm.refresh() }) }
                     } else onlineSections(h, vm, playing.current?.id, playing.isPlaying, menu::open)
                 }
                 OnlineState.Loading -> item(key = "skeleton") {
                     Column { SectionHeader(stringResource(R.string.home_quick_picks)); SkeletonCardRow(); SectionHeader(stringResource(R.string.home_recommended_albums)); SkeletonCardRow() }
                 }
-                is OnlineState.Failed -> item(key = "error") { ErrorState(errorMessage(o.error), onRetry = vm::refresh) }
+                is OnlineState.Failed -> item(key = "error") { ErrorState(errorMessage(o.error), onRetry = { vm.refresh() }) }
                 OnlineState.Disabled -> item(key = "disabled") {
                     MessageState(stringResource(R.string.home_online_disabled_title), body = stringResource(R.string.home_online_disabled_body),
                         actionLabel = stringResource(R.string.home_open_settings), onAction = nav::openSettings)

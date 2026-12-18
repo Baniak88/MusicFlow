@@ -141,4 +141,9 @@
     <string name="set_download_wifi_desc">Downloads wait for Wi-Fi (or another unmetered network) instead of using mobile data.</string>
     <string name="set_yt_consent">YouTube Music mixes (accept YouTube cookies)</string>
     <string name="set_yt_consent_desc">In the EU, YouTube shows its mixes ("radio" for a song) only after its cookie consent is accepted. With this on, MusicFlow sends that acceptance with YouTube requests. Better recommendations and autoplay; nothing else is sent.</string>
+    <string name="set_invidious">Invidious server (backup for YouTube)</string>
+    <string name="set_invidious_off">Off</string>
+    <string name="set_invidious_turn_off">Turn off</string>
+    <string name="set_invidious_invalid">Enter the server\'s HTTPS address, e.g. invidious.example.org</string>
+    <string name="set_invidious_desc">When YouTube blocks your network (“confirm you\'re not a bot”), MusicFlow plays the same song through this Invidious server: YouTube sees the server\'s address instead of yours. The server\'s operator sees which songs you play. Public servers come and go; pick one listed at docs.invidious.io/instances that has its API enabled. Age-restricted videos do not play through Invidious either.</string>
 </resources>
