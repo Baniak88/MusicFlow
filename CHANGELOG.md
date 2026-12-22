@@ -5,6 +5,8 @@ versioning: [SemVer](https://semver.org).
 
 ## Unreleased
 
+## [2.0.7] - 2026-12-22
+
 ### Android
 - After several YouTube bot checks in a row, a new network (Wi-Fi, airplane mode toggled) works at
   once: the one-minute pause from the old address no longer carries over to it.
