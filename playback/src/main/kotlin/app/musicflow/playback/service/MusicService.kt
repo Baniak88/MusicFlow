@@ -114,6 +114,8 @@ class MusicService : MediaLibraryService() {
 
     /** Measures and levels live radio (stations carry no loudness data). */
     private val liveLoudness = app.musicflow.playback.effects.LiveLoudnessProcessor()
+    /** Measures songs whose source states no loudness (Audius, SoundCloud, hearthis.at…). */
+    private val trackMeter = app.musicflow.playback.effects.TrackLoudnessMeter()
     private var listening: ListeningSession? = null
     private var consecutiveAutoSkips = 0
     private var continuationJob: Job? = null
@@ -240,11 +242,54 @@ class MusicService : MediaLibraryService() {
     private fun refreshNormalizationFromStream() {
         val id = player.currentMediaItem?.mediaId?.let(MediaId::parseOrNull) ?: return
         scope.launch {
-            val lufs = streams.cached(id)?.loudnessLufs
+            val stream = streams.cached(id)
+            if (player.currentMediaItem?.mediaId != id.value) return@launch
+            if (startMeasuring(id, stream)) return@launch
+            val lufs = stream?.loudnessLufs
             if (lufs != null || runtime.status.value.loudnessSource != app.musicflow.playback.LoudnessSource.REPLAYGAIN) {
                 applyNormalization(lufs, app.musicflow.playback.LoudnessSource.PROVIDER)
             }
         }
+    }
+
+    private var measuredTrack: String? = null
+    private var measureJob: Job? = null
+    /** Levels measured this session, so a song played again starts at its own volume. */
+    private val measuredLevels = object : LinkedHashMap<String, Float>(64, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Float>?) = size > 300
+    }
+
+    /**
+     * Levels a song from an online source that states no loudness: starts at a typical (or its
+     * remembered) level and follows the measurement slowly. False when it is not such a song.
+     */
+    private fun startMeasuring(id: MediaId, stream: app.musicflow.core.model.ResolvedStream?): Boolean {
+        if (stream == null || stream.isLive || stream.loudnessLufs != null || stream.mediaId.providerId in NOT_MEASURED) return false
+        if (runtime.status.value.loudnessSource == app.musicflow.playback.LoudnessSource.REPLAYGAIN) return false
+        if (measuredTrack == id.value) return true
+        stopMeasuring()
+        measuredTrack = id.value
+        trackMeter.start(measuredLevels[id.value])
+        var level = trackMeter.levelLufs ?: return false
+        applyNormalization(level, app.musicflow.playback.LoudnessSource.MEASURED)
+        measureJob = scope.launch {
+            while (isActive) {
+                delay(MEASURE_STEP_MS)
+                val step = ((trackMeter.levelLufs ?: break) - level).coerceIn(-MEASURE_STEP_DB, MEASURE_STEP_DB)
+                if (kotlin.math.abs(step) < 0.1f) continue
+                level += step
+                applyNormalization(level, app.musicflow.playback.LoudnessSource.MEASURED)
+            }
+        }
+        return true
+    }
+
+    private fun stopMeasuring() {
+        measureJob?.cancel()
+        val id = measuredTrack ?: return
+        trackMeter.levelLufs?.takeIf { trackMeter.measuredMs >= 20_000 }?.let { measuredLevels[id] = it }
+        measuredTrack = null
+        trackMeter.stop()
     }
 
     // ---------------------------------------------------------------- radio "RDS": what is playing now
@@ -315,7 +360,7 @@ class MusicService : MediaLibraryService() {
                 androidx.media3.exoplayer.audio.DefaultAudioSink.Builder(context)
                     .setEnableFloatOutput(enableFloatOutput)
                     .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
-                    .setAudioProcessors(arrayOf(liveLoudness))
+                    .setAudioProcessors(arrayOf(liveLoudness, trackMeter))
                     .build()
         }.setEnableAudioFloatOutput(false)
         return ExoPlayer.Builder(this, renderers)
@@ -402,6 +447,7 @@ class MusicService : MediaLibraryService() {
             }
             if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO) consecutiveAutoSkips = 0
             runtime.update { it.copy(stream = null, format = null, loudnessSource = null) }
+            stopMeasuring()
             startStationLoudness(mediaItem?.mediaId?.takeIf { it.startsWith("radio:") })
             watchNowPlaying()
             refreshNormalizationFromStream()
@@ -429,7 +475,8 @@ class MusicService : MediaLibraryService() {
                     val id = player.currentMediaItem?.mediaId?.let(MediaId::parseOrNull) ?: return@launch
                     val cached = streams.cached(id)
                     runtime.update { it.copy(stream = cached) }
-                    if (cached?.loudnessLufs != null) applyNormalization(cached.loudnessLufs, app.musicflow.playback.LoudnessSource.PROVIDER)
+                    if (player.currentMediaItem?.mediaId != id.value) return@launch
+                    if (!startMeasuring(id, cached) && cached?.loudnessLufs != null) applyNormalization(cached.loudnessLufs, app.musicflow.playback.LoudnessSource.PROVIDER)
                 }
             }
             if (state == Player.STATE_ENDED) finishListening(userSkipped = false, now = System.currentTimeMillis())
@@ -467,6 +514,7 @@ class MusicService : MediaLibraryService() {
             val rg = tracks.groups.asSequence().filter { it.type == C.TRACK_TYPE_AUDIO }
                 .flatMap { g -> (0 until g.length).asSequence().map { g.getTrackFormat(it).metadata } }
                 .firstNotNullOfOrNull { app.musicflow.playback.LoudnessNormalizer.replayGainTrackGain(it) } ?: return
+            stopMeasuring() // the file states its own level
             applyNormalization(app.musicflow.playback.LoudnessNormalizer.lufsFromReplayGain(rg), app.musicflow.playback.LoudnessSource.REPLAYGAIN)
         }
     }
@@ -849,6 +897,11 @@ class MusicService : MediaLibraryService() {
     }
 
     companion object {
+        private const val MEASURE_STEP_MS = 250L
+        /** At most 1.6 dB/s: the level is found within seconds without audible jumps. */
+        private const val MEASURE_STEP_DB = 0.4f
+        /** Files keep their own level (or ReplayGain); radio has its own levelling. */
+        private val NOT_MEASURED = with(app.musicflow.core.model.ProviderIds) { setOf(LOCAL, DIRECT_URL, RADIO) }
 
         const val KEY_INDEX = "index"
         const val KEY_POSITION = "position"

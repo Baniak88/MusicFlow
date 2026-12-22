@@ -182,46 +182,6 @@ class LiveLoudnessProcessor : BaseAudioProcessor() {
         return if (x < 0) -y else y
     }
 
-    /** BS.1770 K-weighting: high-shelf (+4 dB above ~1.7 kHz) then a 38 Hz high-pass, per channel. */
-    private class KWeighting(fs: Int, channels: Int) {
-        private val s1: DoubleArray = shelf(fs)
-        private val s2: DoubleArray = highPass(fs)
-        private val z = Array(channels) { DoubleArray(4) }
-
-        private companion object {
-            fun shelf(fs: Int): DoubleArray {
-                val f0 = 1681.974450955533; val g = 3.999843853973347; val q = 0.7071752369554196
-                val kk = tan(PI * f0 / fs)
-                val vh = 10.0.pow(g / 20.0)
-                val vb = vh.pow(0.4996667741545416)
-                val a0 = 1 + kk / q + kk * kk
-                return doubleArrayOf(
-                    (vh + vb * kk / q + kk * kk) / a0, 2 * (kk * kk - vh) / a0, (vh - vb * kk / q + kk * kk) / a0,
-                    2 * (kk * kk - 1) / a0, (1 - kk / q + kk * kk) / a0,
-                )
-            }
-
-            fun highPass(fs: Int): DoubleArray {
-                val f0 = 38.13547087602444; val q = 0.5003270373238773
-                val kk = tan(PI * f0 / fs)
-                val a0 = 1 + kk / q + kk * kk
-                return doubleArrayOf(1.0, -2.0, 1.0, 2 * (kk * kk - 1) / a0, (1 - kk / q + kk * kk) / a0)
-            }
-        }
-
-        fun process(c: Int, x: Double): Double {
-            val st = z[c]
-            // Direct form II transposed, two stages.
-            val y1 = s1[0] * x + st[0]
-            st[0] = s1[1] * x - s1[3] * y1 + st[1]
-            st[1] = s1[2] * x - s1[4] * y1
-            val y2 = s2[0] * y1 + st[2]
-            st[2] = s2[1] * y1 - s2[3] * y2 + st[3]
-            st[3] = s2[2] * y1 - s2[4] * y2
-            return y2
-        }
-    }
-
     companion object {
         const val MAX_BOOST_DB = 9.0
         const val MAX_CUT_DB = -15.0
@@ -235,5 +195,45 @@ class LiveLoudnessProcessor : BaseAudioProcessor() {
         /** ~6 s time constant with 400 ms blocks. */
         private const val BLOCK_ALPHA = 0.065
         private const val KNEE = 0.8
+    }
+}
+
+/** BS.1770 K-weighting: high-shelf (+4 dB above ~1.7 kHz) then a 38 Hz high-pass, per channel. */
+internal class KWeighting(fs: Int, channels: Int) {
+    private val s1: DoubleArray = shelf(fs)
+    private val s2: DoubleArray = highPass(fs)
+    private val z = Array(channels) { DoubleArray(4) }
+
+    private companion object {
+        fun shelf(fs: Int): DoubleArray {
+            val f0 = 1681.974450955533; val g = 3.999843853973347; val q = 0.7071752369554196
+            val kk = tan(PI * f0 / fs)
+            val vh = 10.0.pow(g / 20.0)
+            val vb = vh.pow(0.4996667741545416)
+            val a0 = 1 + kk / q + kk * kk
+            return doubleArrayOf(
+                (vh + vb * kk / q + kk * kk) / a0, 2 * (kk * kk - vh) / a0, (vh - vb * kk / q + kk * kk) / a0,
+                2 * (kk * kk - 1) / a0, (1 - kk / q + kk * kk) / a0,
+            )
+        }
+
+        fun highPass(fs: Int): DoubleArray {
+            val f0 = 38.13547087602444; val q = 0.5003270373238773
+            val kk = tan(PI * f0 / fs)
+            val a0 = 1 + kk / q + kk * kk
+            return doubleArrayOf(1.0, -2.0, 1.0, 2 * (kk * kk - 1) / a0, (1 - kk / q + kk * kk) / a0)
+        }
+    }
+
+    fun process(c: Int, x: Double): Double {
+        val st = z[c]
+        // Direct form II transposed, two stages.
+        val y1 = s1[0] * x + st[0]
+        st[0] = s1[1] * x - s1[3] * y1 + st[1]
+        st[1] = s1[2] * x - s1[4] * y1
+        val y2 = s2[0] * y1 + st[2]
+        st[2] = s2[1] * y1 - s2[3] * y2 + st[3]
+        st[3] = s2[2] * y1 - s2[4] * y2
+        return y2
     }
 }

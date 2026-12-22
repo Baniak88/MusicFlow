@@ -22,8 +22,6 @@ import app.musicflow.data.providers.api.MusicProvider
 import app.musicflow.data.providers.api.SearchProvider
 import app.musicflow.data.providers.api.StreamResolver
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -163,17 +161,25 @@ class MusicBrainzProvider(
                 SearchPage(q, filter, r.artists.map { MediaItemSummary.ArtistItem(MbMapper.artist(it)) }, next(r.count, r.artists.size))
             }
             SearchFilter.PLAYLISTS -> SearchPage(q, filter, emptyList(), null) // MusicBrainz has no playlists
-            SearchFilter.ALL -> coroutineScope {
-                // Sequential under the rate limit anyway; artists and albums first, best matches only.
-                val artists = runCatching { get("artist", mapOf("query" to q, "limit" to "3"), MbArtistSearch.serializer()).artists.filter { (it.score ?: 0) >= 90 } }.getOrDefault(emptyList())
-                val songs = async { MbMapper.rankRecordings(q, recordings(mapOf("offset" to "0")).recordings).take(20) }
-                val albums = runCatching { MbMapper.rankGroups(q, get("release-group", rgQuery + ("limit" to "15") + ("offset" to "0"), MbReleaseGroupSearch.serializer()).releaseGroups).take(8) }.getOrDefault(emptyList())
-                val items = artists.take(2).map { MediaItemSummary.ArtistItem(MbMapper.artist(it)) } +
-                    songs.await().map { MediaItemSummary.TrackItem(MbMapper.track(it)) } +
-                    albums.map { MediaItemSummary.AlbumItem(MbMapper.album(it)) }
+            // One request per second: songs are shown after the first one, artists and albums follow.
+            SearchFilter.ALL -> if (pageToken == EXTRAS) {
+                val artists = optional { get("artist", mapOf("query" to q, "limit" to "3"), MbArtistSearch.serializer()).artists.filter { (it.score ?: 0) >= 90 } }
+                val albums = optional { MbMapper.rankGroups(q, get("release-group", rgQuery + ("limit" to "15") + ("offset" to "0"), MbReleaseGroupSearch.serializer()).releaseGroups).take(8) }
+                val items = artists.take(2).map { MediaItemSummary.ArtistItem(MbMapper.artist(it)) } + albums.map { MediaItemSummary.AlbumItem(MbMapper.album(it)) }
                 SearchPage(q, filter, items, null)
+            } else {
+                val songs = MbMapper.rankRecordings(q, recordings(emptyMap()).recordings).take(20)
+                SearchPage(q, filter, songs.map { MediaItemSummary.TrackItem(MbMapper.track(it)) }, EXTRAS, continues = true)
             }
         }
+    }
+
+    /** Extra results: left out when their request fails. */
+    private suspend fun <T> optional(block: suspend () -> List<T>): List<T> = try {
+        block()
+    } catch (e: ProviderError) {
+        diagnostics.w("musicbrainz", "Extra results skipped: ${e.message}")
+        emptyList()
     }
 
     override suspend fun suggestions(query: String): List<String> = emptyList()
@@ -269,6 +275,8 @@ class MusicBrainzProvider(
         const val PAGE = 25
         const val RECORDING_PAGE = 100
         private const val MAX_RETRIES = 3
+        /** Page token of the artists and albums that complete a search of everything. */
+        private const val EXTRAS = "extras"
         private val SKIP_SECONDARY = setOf("Compilation", "Live", "Remix", "DJ-mix", "Mixtape/Street", "Interview", "Audiobook", "Spokenword", "Demo")
 
         /** First candidate that is the same recording (title, artist and duration agree). */

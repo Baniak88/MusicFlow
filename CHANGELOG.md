@@ -5,10 +5,16 @@ versioning: [SemVer](https://semver.org).
 
 ## Unreleased
 
+## [2.0.8] - 2026-12-23
+
 ### Android
 - New source hearthis.at (DJ mixes, sets, podcasts), through its public API without an account: search
   tracks, profiles and sets, open pasted links, play, and use it as a fallback. It has its own switch
   in Settings → Music providers. Downloads are not offered.
+- Songs from sources that state no loudness (Audius, SoundCloud, hearthis.at) are measured while they
+  play and levelled like YouTube Music's, instead of playing louder. They start at a typical level and
+  settle within seconds; a song played again starts at its measured level (until the app restarts).
+- MusicBrainz, *All*: songs appear after the first request; artists and albums follow below them.
 
 ## [2.0.7] - 2026-12-22
 

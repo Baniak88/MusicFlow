@@ -8,7 +8,7 @@ import app.musicflow.core.model.NormalizationLevel
 import kotlin.math.pow
 
 /** Where a track's loudness value came from (shown in the player / diagnostics). */
-enum class LoudnessSource { PROVIDER, REPLAYGAIN }
+enum class LoudnessSource { PROVIDER, REPLAYGAIN, /** Measured by MusicFlow while the song plays. */ MEASURED }
 
 data class NormalizationGain(val gainDb: Float, val source: LoudnessSource) {
     /** Attenuation part, applied through the player volume (0..1). */

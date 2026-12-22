@@ -71,6 +71,11 @@ expose it, so MusicFlow reads the already-downloaded response reflectively (no e
 if a future extractor version renames the field, normalisation for YouTube tracks is silently
 skipped and logged — playback is unaffected.
 
+**Songs without loudness data** (Audius, SoundCloud, hearthis.at): `TrackLoudnessMeter` measures them
+while they play (BS.1770, audio unchanged) and `MusicService` levels them through the player volume, at
+most 1.6 dB/s. A song starts at −10 LUFS, or at its measured level when played again in the session.
+Local files, direct links and radio are not measured this way.
+
 **Keeping the extractor current — up to the phone.** Installed apps follow those releases on
 their own: `UpdateJobService` (JobScheduler, every ~6 h when online and the battery is not low)
 checks GitHub Releases and, with *Install updates automatically* on, downloads the APK, verifies
