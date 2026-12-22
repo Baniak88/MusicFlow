@@ -12,7 +12,9 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -33,6 +35,15 @@ class ConnectivityMonitor @Inject constructor(
 
     fun current(): NetworkStatus = statusOf(cm.activeNetwork?.let(cm::getNetworkCapabilities))
 
+    private val _networkHandle = MutableStateFlow(cm.activeNetwork?.networkHandle)
+
+    /**
+     * Identity of the default network. Unlike [status] it also changes when a network is replaced
+     * by one of the same type (mobile data after airplane mode, another VPN server): a new IP.
+     * Keeps the last network while offline.
+     */
+    val networkHandle: StateFlow<Long?> = _networkHandle.asStateFlow()
+
     val status: StateFlow<NetworkStatus> = callbackFlow {
         val callback = object : ConnectivityManager.NetworkCallback() {
             override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) {
@@ -42,6 +53,7 @@ class ConnectivityMonitor @Inject constructor(
                 trySend(current())
             }
             override fun onAvailable(network: Network) {
+                _networkHandle.value = network.networkHandle // before status: its collectors rely on it
                 trySend(statusOf(cm.getNetworkCapabilities(network)))
             }
         }

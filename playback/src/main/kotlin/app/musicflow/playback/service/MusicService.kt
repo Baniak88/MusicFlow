@@ -64,6 +64,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.isActive
@@ -595,12 +596,27 @@ class MusicService : MediaLibraryService() {
         return false
     }
 
+    /** Another network has another IP: a bot check from the previous one may not apply. */
+    private fun forgetBotChecks() {
+        (registry.byId(app.musicflow.core.model.ProviderIds.YOUTUBE_MUSIC) as? app.musicflow.data.providers.youtube.YouTubeMusicProvider)?.onNetworkChanged()
+        registry.onNetworkChanged()
+    }
+
     private fun observeConnectivity() {
+        scope.launch {
+            // Same type of network, other IP (airplane mode toggled, another VPN server): the status
+            // below may not change, so a track refused by the bot check is tried again here.
+            connectivity.networkHandle.drop(1).collect {
+                diagnostics.i("network", "Default network replaced")
+                forgetBotChecks()
+                val err = runtime.status.value.lastError
+                if (player.playerError != null && err is ProviderError.RateLimited && err.botCheck) player.prepare()
+            }
+        }
         scope.launch {
             connectivity.status.collect { status ->
                 diagnostics.i("network", "Network: ${status.type} metered=${status.isMetered}")
-                // Another network has another IP: a bot check from the previous one may not apply.
-                (registry.byId(app.musicflow.core.model.ProviderIds.YOUTUBE_MUSIC) as? app.musicflow.data.providers.youtube.YouTubeMusicProvider)?.onNetworkChanged()
+                forgetBotChecks()
                 prepareNext()
                 if (status.isConnected && player.playerError != null) {
                     val err = runtime.status.value.lastError

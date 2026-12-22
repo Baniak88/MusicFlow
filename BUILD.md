@@ -75,7 +75,7 @@ Version: `-PversionName=1.2.3 -PversionCode=42` (CI derives them from the tag an
 
 ## Toolchain (verified together)
 
-Gradle 9.6.1 (wrapper, checksum pinned) · AGP 9.2.1 · Kotlin 2.4.10 · KSP 2.3.4 · Hilt 2.60.1 ·
+Gradle 9.6.1 (wrapper, checksum pinned) · AGP 9.2.1 · Kotlin 2.4.10 · KSP 2.3.4 · Hilt 2.61 ·
 Compose BOM 2026.09.00 · Media3 1.10.1 · Room 2.8.4 · compileSdk 37, targetSdk 36, minSdk 28.
 
 `settings.gradle.kts` lists Google's official Maven Central mirror before `mavenCentral()` because
