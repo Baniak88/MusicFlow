@@ -8,7 +8,7 @@ Reference projects were inspected at their latest commits (November 2026):
 |---|---|---|---|
 | OuterTune | GPL-3.0 | **Discontinued** (README: "no longer in active development"); its YouTube layer was removed from the tree | Good Media3/Compose patterns; proven AGP 9.2 / Kotlin 2.4 / Hilt 2.60 dependency set (reused as our version baseline) |
 | InnerTune (z-huang) | GPL-3.0 | Only translation commits since mid-2025 | Own Ktor-based InnerTube client (WEB_REMIX browse/search); no signature/n-param deciphering, so stream access breaks whenever YouTube rotates clients |
-| NewPipe Extractor | GPL-3.0-or-later | **Actively maintained** (v0.27.1, 2026-11-10; commits this month) | Handles client selection (currently visionOS), signature & throttling deciphering, PoToken hook, YouTube Music search |
+| NewPipe Extractor | GPL-3.0-or-later | **Actively maintained** (v0.27.2, 2026-12-19; commits this month) | Handles client selection (currently visionOS), signature & throttling deciphering, PoToken hook, YouTube Music search |
 
 Forking a discontinued app would inherit its debt; building on the maintained extractor keeps the
 fragile part (stream access) in the hands of a large upstream community. MusicFlow therefore is an
@@ -107,7 +107,7 @@ Room tables: `tracks` (metadata cache), `favorite_tracks`, `saved_albums`, `favo
 ## Key technical decisions
 
 * Kotlin 2.4.10, AGP 9.2.1 (classic DSL, `android.builtInKotlin=false`), Gradle 9.6.1, KSP 2.3.4,
-  Hilt 2.60.1, Compose BOM 2026.09.00, Media3 1.10.1, Room 2.8.4, compileSdk 37 / targetSdk 36 /
+  Hilt 2.61, Compose BOM 2026.09.00, Media3 1.10.1, Room 2.8.4, compileSdk 37 / targetSdk 36 /
   minSdk 28 — the set OuterTune ships with, extended where needed.
 * OkHttp 4.12 (shared by Coil, Media3 and NewPipe downloader) — one connection pool.
 * Core-library desugaring (NewPipe uses Java 11+ APIs) on all modules.

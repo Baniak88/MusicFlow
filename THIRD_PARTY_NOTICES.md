@@ -6,7 +6,7 @@ MIT, BSD-3-Clause, MPL-2.0 texts at https://opensource.org/licenses.
 
 | Component | Version | Licence | Copyright / source |
 |---|---|---|---|
-| NewPipe Extractor | v0.27.1 | GPL-3.0-or-later | © NewPipe e.V. and contributors — github.com/TeamNewPipe/NewPipeExtractor |
+| NewPipe Extractor | v0.27.2 | GPL-3.0-or-later | © NewPipe e.V. and contributors — github.com/TeamNewPipe/NewPipeExtractor |
 | nanojson (TeamNewPipe fork) | e9d656d | MIT / Apache-2.0 | © Matt Mastracci and contributors |
 | Mozilla Rhino | 1.8.1 | MPL-2.0 | © Mozilla Foundation — source available at github.com/mozilla/rhino |
 | jsoup | 1.24.1 | MIT | © Jonathan Hedley |
@@ -14,7 +14,7 @@ MIT, BSD-3-Clause, MPL-2.0 texts at https://opensource.org/licenses.
 | JSR-305 annotations | 3.0.2 | BSD-3-Clause | © FindBugs |
 | AndroidX: Media3, Compose, Material 3, Room, DataStore, Lifecycle, Navigation, Activity, AppCompat, Core, Palette, Media, Hilt-Navigation | see `gradle/libs.versions.toml` | Apache-2.0 | © The Android Open Source Project / Google LLC |
 | Material Icons | via Compose BOM | Apache-2.0 | © Google LLC |
-| Dagger / Hilt | 2.60.1 | Apache-2.0 | © The Dagger Authors |
+| Dagger / Hilt | 2.61 | Apache-2.0 | © The Dagger Authors |
 | Kotlin stdlib, kotlinx.coroutines, kotlinx.serialization | 2.4.10 / 1.11.0 / 1.13.0 | Apache-2.0 | © JetBrains s.r.o. |
 | OkHttp, Okio | 4.12.0 | Apache-2.0 | © Square, Inc. |
 | Coil 3 | 3.5.0 | Apache-2.0 | © Coil Contributors |

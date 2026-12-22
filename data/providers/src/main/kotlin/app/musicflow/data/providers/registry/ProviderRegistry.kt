@@ -99,6 +99,25 @@ class ProviderRegistry @Inject constructor(
         return clock.now() < until
     }
 
+    /**
+     * The device got another network, so another IP: circuits opened by a bot check of the old one
+     * close at once. Circuits opened by other failures keep their cool-down.
+     */
+    fun onNetworkChanged() {
+        val blocked = openedByBotCheck.toSet()
+        if (blocked.isEmpty()) return
+        openedByBotCheck -= blocked
+        _health.update { map ->
+            map.mapValues { (id, h) ->
+                if (id !in blocked) h else h.copy(
+                    status = if (h.status == ProviderStatus.DISABLED) h.status else ProviderStatus.UNKNOWN,
+                    consecutiveFailures = 0,
+                    openUntil = null,
+                )
+            }
+        }
+    }
+
     suspend fun <T> call(
         provider: MusicProvider,
         operation: String,

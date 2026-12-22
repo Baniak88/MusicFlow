@@ -67,6 +67,18 @@ class ProviderRegistryTest {
         assertThat(runCatching { registry.call(a, "op") { 1 } }.exceptionOrNull()).isInstanceOf(ProviderError.Network::class.java)
     }
 
+    @Test fun newNetworkClosesCircuitOpenedByBotCheck() = runTest {
+        repeat(5) { runCatching { registry.call(a, "op") { throw ProviderError.RateLimited("not a bot", botCheck = true) } } }
+        registry.onNetworkChanged()
+        assertThat(registry.call(a, "op") { "plays" }).isEqualTo("plays") // no cool-down on the new IP
+    }
+
+    @Test fun newNetworkKeepsCircuitOpenedByOtherFailures() = runTest {
+        repeat(5) { runCatching { registry.call(a, "op") { throw java.io.IOException("down") } } }
+        registry.onNetworkChanged()
+        assertThat(runCatching { registry.call(a, "op") { 1 } }.exceptionOrNull()).isInstanceOf(ProviderError.Network::class.java)
+    }
+
     @Test fun permanentErrorsDoNotDegradeProvider() = runTest {
         repeat(10) { runCatching { registry.call(a, "op") { throw ProviderError.Unavailable("removed") } } }
         val h = registry.health.value["a"]!!

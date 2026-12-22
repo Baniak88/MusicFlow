@@ -140,7 +140,8 @@ class MediaControllerEngine @Inject constructor(
             queue = queue,
             isPlaying = p.isPlaying,
             isBuffering = p.playbackState == Player.STATE_BUFFERING,
-            playWhenReady = p.playWhenReady,
+            // After an error nothing plays and togglePlayPause() retries: the button must say Play.
+            playWhenReady = p.playWhenReady && p.playerError == null,
             durationMs = p.duration.takeIf { it > 0 } ?: current?.durationMs,
             shuffle = p.shuffleModeEnabled,
             repeat = MusicService.repeatOf(p.repeatMode),

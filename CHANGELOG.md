@@ -5,6 +5,17 @@ versioning: [SemVer](https://semver.org).
 
 ## Unreleased
 
+## [2.0.7] - 2026-12-22
+
+### Android
+- After several YouTube bot checks in a row, a new network (Wi-Fi, airplane mode toggled) works at
+  once: the one-minute pause from the old address no longer carries over to it.
+- Switching to another network of the same type (another VPN server, new mobile address) now also
+  ends the bot-check pause and retries the refused track.
+- The play button shows Play instead of Pause when playback stopped on an error.
+- NewPipe Extractor 0.27.2, with Hilt 2.61: the older Hilt could not read its Kotlin 2.5 classes, which
+  had blocked the automatic extractor updates. This release does not change YouTube streams.
+
 ## [2.0.6] - 2026-12-18
 
 ### Android

@@ -14,7 +14,7 @@
 ## YouTube Music (experimental)
 
 **How it works.** MusicFlow does not use the official YouTube Data API. It uses
-[NewPipe Extractor](https://github.com/TeamNewPipe/NewPipeExtractor) v0.27.1, which talks to the
+[NewPipe Extractor](https://github.com/TeamNewPipe/NewPipeExtractor) v0.27.2, which talks to the
 same public, undocumented InnerTube endpoints as YouTube's own clients and resolves playable
 audio streams (it currently uses the visionOS client). MusicFlow never signs in, sends no cookies
 and attaches no account.
