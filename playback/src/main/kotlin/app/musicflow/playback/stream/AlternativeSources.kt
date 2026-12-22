@@ -27,7 +27,8 @@ import javax.inject.Singleton
  *
  * Order: an on-device copy; another upload of the song on YouTube Music (e.g. the artist's
  * "Topic" audio, rarely age-restricted when the music video is; skipped after a bot check,
- * which refuses the whole IP); SoundCloud; Audius.
+ * which refuses the whole IP); SoundCloud; Audius;
+ * hearthis.at (playback only).
  *
  * A match found after a restriction of the track itself (age, region, paid) is remembered
  * per track ([remembered]), so later plays and downloads go straight to it.
@@ -117,6 +118,7 @@ class AlternativeSources @Inject constructor(
             if (!ipBlocked) add(ProviderIds.YOUTUBE_MUSIC)
             if (!singleFile) add(ProviderIds.SOUNDCLOUD) // HLS only
             add(ProviderIds.AUDIUS)
+            if (!singleFile) add(ProviderIds.HEARTHIS) // not saved: authors decide about downloads there
         }
         val preferred = settings.fallbackFor(track.id.value).first()
         val ordered = sources.sortedByDescending { it == preferred }.filter { sourceId ->
@@ -171,6 +173,6 @@ class AlternativeSources @Inject constructor(
         const val PER_SOURCE_MS = 12_000L
         /** A music video vs. its audio release: same title, artist and version, length within a minute. */
         const val VIDEO_DURATION_TOLERANCE_MS = 60_000L
-        private val FALLBACK_FOR = setOf(ProviderIds.YOUTUBE_MUSIC, ProviderIds.MUSICBRAINZ, ProviderIds.SOUNDCLOUD, ProviderIds.AUDIUS)
+        private val FALLBACK_FOR = setOf(ProviderIds.YOUTUBE_MUSIC, ProviderIds.MUSICBRAINZ, ProviderIds.SOUNDCLOUD, ProviderIds.AUDIUS, ProviderIds.HEARTHIS)
     }
 }

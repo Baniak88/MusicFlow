@@ -42,6 +42,12 @@ object ProvidersModule {
     fun bindAudius(p: app.musicflow.data.providers.audius.AudiusProvider): MusicProvider = p
 
     @Provides @Singleton
+    fun hearThis(client: OkHttpClient, appInfo: AppInfo) = app.musicflow.data.providers.hearthis.HearThisProvider(client, userAgent(appInfo))
+
+    @Provides @IntoSet
+    fun bindHearThis(p: app.musicflow.data.providers.hearthis.HearThisProvider): MusicProvider = p
+
+    @Provides @Singleton
     fun radio(@ApplicationContext context: Context, client: OkHttpClient, diagnostics: DiagnosticsLog, appInfo: AppInfo) = RadioBrowserProvider(
         client, diagnostics, userAgent(appInfo),
         networks = app.musicflow.data.providers.radio.RadioNetworks(client, diagnostics, logoCacheFile = java.io.File(context.cacheDir, "rmf_station_pictures.json")),

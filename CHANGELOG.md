@@ -5,6 +5,11 @@ versioning: [SemVer](https://semver.org).
 
 ## Unreleased
 
+### Android
+- New source hearthis.at (DJ mixes, sets, podcasts), through its public API without an account: search
+  tracks, profiles and sets, open pasted links, play, and use it as a fallback. It has its own switch
+  in Settings → Music providers. Downloads are not offered.
+
 ## [2.0.7] - 2026-12-22
 
 ### Android

@@ -32,6 +32,7 @@ object ProviderIds {
     const val YOUTUBE_MUSIC = "yt"
     const val SOUNDCLOUD = "sc"
     const val AUDIUS = "au"
+    const val HEARTHIS = "ht"
     const val RADIO = "radio"
     const val MUSICBRAINZ = "mbr"
     const val LOCAL = "local"

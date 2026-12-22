@@ -47,6 +47,7 @@ class MusicFlowApp : Application(), SingletonImageLoader.Factory {
                 app.musicflow.data.providers.newpipe.NewPipeRuntime.setYouTubeConsent(s.youtubeConsent)
                 registry.setEnabled("sc", s.soundcloudProviderEnabled)
                 registry.setEnabled("au", s.audiusProviderEnabled)
+                registry.setEnabled("ht", s.hearthisProviderEnabled)
                 registry.setEnabled("radio", s.radioProviderEnabled)
                 (registry.byId("radio") as? app.musicflow.data.providers.radio.RadioBrowserProvider)?.allowHttp = s.radioAllowHttp
                 registry.setEnabled("mbr", s.musicbrainzEnabled)

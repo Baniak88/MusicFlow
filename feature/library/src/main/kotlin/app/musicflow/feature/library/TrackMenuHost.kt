@@ -126,7 +126,7 @@ fun TrackMenuHost(content: @Composable () -> Unit) {
                     t.album?.id?.let { MediaId.parseOrNull(it) }?.let { albumId ->
                         Action(Icons.Rounded.Album, stringResource(R.string.lib_go_to_album)) { track = null; nav.openCollection(albumId) }
                     }
-                    if (t.id.providerId in listOf("yt", "sc", "au", "mbr")) {
+                    if (t.id.providerId in listOf("yt", "sc", "au", "ht", "mbr")) {
                         Action(Icons.Rounded.Radio, stringResource(R.string.lib_fallback)) {
                             fallback = t
                             track = null
@@ -149,7 +149,7 @@ fun TrackMenuHost(content: @Composable () -> Unit) {
                     Column {
                         Text(stringResource(R.string.lib_fallback_help))
                         val options = listOf(null to stringResource(R.string.lib_auto), "yt" to "YouTube Music",
-                            "sc" to "SoundCloud", "au" to "Audius")
+                            "sc" to "SoundCloud", "au" to "Audius", "ht" to "hearthis.at")
                         options.filter { it.first != t.id.providerId || it.first == "yt" }.forEach { (id, name) ->
                             TextButton(onClick = { vm.prefer(t, id); fallback = null }) {
                                 Text(if (selected == id) "✓ $name" else name)

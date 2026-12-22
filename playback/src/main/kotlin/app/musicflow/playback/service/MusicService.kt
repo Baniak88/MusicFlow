@@ -637,6 +637,7 @@ class MusicService : MediaLibraryService() {
                 registry.setEnabled("yt", s.youtubeProviderEnabled)
                 registry.setEnabled("sc", s.soundcloudProviderEnabled)
                 registry.setEnabled("au", s.audiusProviderEnabled)
+                registry.setEnabled("ht", s.hearthisProviderEnabled)
                 registry.setEnabled("radio", s.radioProviderEnabled)
                 registry.setEnabled("mbr", s.musicbrainzEnabled)
                 if (old.skipSilence != s.skipSilence) player.skipSilenceEnabled = s.skipSilence

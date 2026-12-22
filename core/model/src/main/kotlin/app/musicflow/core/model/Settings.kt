@@ -42,6 +42,7 @@ data class UserSettings(
     val youtubeConsent: Boolean = false,
     val soundcloudProviderEnabled: Boolean = true,
     val audiusProviderEnabled: Boolean = true,
+    val hearthisProviderEnabled: Boolean = true,
     val radioProviderEnabled: Boolean = true,
     /** Also play radio stations that only stream over unencrypted HTTP. */
     val radioAllowHttp: Boolean = true,

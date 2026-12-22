@@ -150,6 +150,7 @@ fun SettingsScreen(contentPadding: PaddingValues, vm: SettingsViewModel = hiltVi
                     if (h.providerId == "yt") app.musicflow.core.designsystem.component.MfSwitch(s.youtubeProviderEnabled, vm::setYouTube)
                     if (h.providerId == "sc") app.musicflow.core.designsystem.component.MfSwitch(s.soundcloudProviderEnabled, vm::setSoundCloud)
                     if (h.providerId == "au") app.musicflow.core.designsystem.component.MfSwitch(s.audiusProviderEnabled, vm::setAudius)
+                    if (h.providerId == "ht") app.musicflow.core.designsystem.component.MfSwitch(s.hearthisProviderEnabled, vm::setHearThis)
                     if (h.providerId == "radio") app.musicflow.core.designsystem.component.MfSwitch(s.radioProviderEnabled, vm::setRadio)
                     if (h.providerId == "mbr") app.musicflow.core.designsystem.component.MfSwitch(s.musicbrainzEnabled, vm::setMusicBrainz)
                 }
