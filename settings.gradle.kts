@@ -16,8 +16,10 @@ dependencyResolutionManagement {
         maven("https://maven-central.storage-download.googleapis.com/maven2/")
         mavenCentral()
         // Only used for NewPipeExtractor (GPL-3.0), which is published exclusively on JitPack.
-        maven("https://jitpack.io") {
-            content { includeGroupByRegex("com\\.github\\.TeamNewPipe.*") }
+        // Exclusive: Maven Central is never asked for it, so its HTTP 429 throttling cannot fail the build.
+        exclusiveContent {
+            forRepository { maven("https://jitpack.io") }
+            filter { includeGroupByRegex("com\\.github\\.TeamNewPipe.*") }
         }
     }
 }
