@@ -9,4 +9,6 @@ data class SearchPage(
     val nextPageToken: String?,
     /** Spelling correction suggested by the provider ("did you mean"), if any. */
     val correctedQuery: String? = null,
+    /** [items] came first because the rest is slow: the next page completes them and should be loaded at once. */
+    val continues: Boolean = false,
 )

@@ -174,7 +174,7 @@ private fun Results(state: ResultsState, padding: PaddingValues, vm: SearchViewM
             }
         }
         when {
-            state.loading -> item { SkeletonTrackRows() }
+            state.loading || (state.loadingMore && state.items.isEmpty()) -> item { SkeletonTrackRows() }
             state.error != null -> item { ErrorState(errorMessage(state.error), onRetry = { vm.submit(state.query, state.filter) }) }
             state.items.isEmpty() -> item { MessageState(stringResource(R.string.search_no_results, state.query), icon = Icons.Rounded.Search) }
             else -> items(state.items, key = { it::class.simpleName + it.id.value }) { item ->

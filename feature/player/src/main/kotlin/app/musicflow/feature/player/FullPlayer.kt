@@ -335,6 +335,7 @@ private fun QualityLine(status: EngineStatus, onClick: () -> Unit) {
             "yt" -> "YouTube Music"
             "sc" -> "SoundCloud"
             "au" -> "Audius"
+            "ht" -> "hearthis.at"
             "local" -> stringResource(R.string.player_device_source)
             "radio" -> "Radio"
             else -> null

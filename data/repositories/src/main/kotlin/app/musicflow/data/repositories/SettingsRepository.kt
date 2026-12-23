@@ -100,6 +100,7 @@ class SettingsRepository internal constructor(private val store: DataStore<Prefe
         val yt = booleanPreferencesKey("provider_yt")
         val sc = booleanPreferencesKey("provider_sc")
         val au = booleanPreferencesKey("provider_au")
+        val ht = booleanPreferencesKey("provider_ht")
         val dlWifi = booleanPreferencesKey("download_wifi_only")
         val ytConsent = booleanPreferencesKey("youtube_consent")
         val radio = booleanPreferencesKey("provider_radio")
@@ -140,6 +141,7 @@ class SettingsRepository internal constructor(private val store: DataStore<Prefe
             youtubeProviderEnabled = p[K.yt] ?: d.youtubeProviderEnabled,
             soundcloudProviderEnabled = p[K.sc] ?: d.soundcloudProviderEnabled,
             audiusProviderEnabled = p[K.au] ?: d.audiusProviderEnabled,
+            hearthisProviderEnabled = p[K.ht] ?: d.hearthisProviderEnabled,
             downloadWifiOnly = p[K.dlWifi] ?: d.downloadWifiOnly,
             youtubeConsent = p[K.ytConsent] ?: d.youtubeConsent,
             radioProviderEnabled = p[K.radio] ?: d.radioProviderEnabled,
@@ -179,6 +181,7 @@ class SettingsRepository internal constructor(private val store: DataStore<Prefe
     suspend fun setYouTubeEnabled(v: Boolean) { store.edit { it[K.yt] = v } }
     suspend fun setSoundCloudEnabled(v: Boolean) { store.edit { it[K.sc] = v } }
     suspend fun setAudiusEnabled(v: Boolean) { store.edit { it[K.au] = v } }
+    suspend fun setHearThisEnabled(v: Boolean) { store.edit { it[K.ht] = v } }
     suspend fun setDownloadWifiOnly(v: Boolean) { store.edit { it[K.dlWifi] = v } }
     suspend fun setYouTubeConsent(v: Boolean) { store.edit { it[K.ytConsent] = v } }
     suspend fun setRadioEnabled(v: Boolean) { store.edit { it[K.radio] = v } }

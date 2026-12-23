@@ -7,6 +7,7 @@
 | YouTube Music (NewPipe Extractor) | `yt`, `ytpl`, `ytch` | **Experimental**, optional | Search, suggestions, albums/playlists, artists, related/radio, trending, streams | YouTube hosts |
 | SoundCloud (NewPipe Extractor) | `sc`, `scpl`, `scu` | **Experimental**, optional | Search (tracks, users, sets), suggestions, sets/albums, artists, related, links, streams (HLS) | SoundCloud hosts |
 | Audius (public API) | `au`, `aua`, `aul` | Optional, on by default | Search (tracks, artists, playlists), tracks, playlists, artists, streams (progressive) | `api.audius.co` + content nodes |
+| hearthis.at (public API) | `ht`, `htu`, `hts` | Optional, on by default | Search (tracks, profiles, sets), tracks, sets, profiles, links, streams (progressive) | `api-v2.hearthis.at`, `hearthis.app`, `*.hearthis.at` |
 | Radio Browser | `radio` | Stable, optional | Station search (name and genre tag), popular by country/worldwide/genre, live streams (HTTPS only), ICY now-playing | `*.api.radio-browser.info`, station hosts |
 | MusicBrainz (+ Cover Art Archive) | `mbr`, `mbrg`, `mba` | Stable, optional | Search recordings/albums/artists, album tracklists, discographies, artist facts; playback via a verified YouTube Music match | `musicbrainz.org`, `coverartarchive.org`, `archive.org` |
 | LRCLIB | — | Stable | Synced and plain lyrics | `lrclib.net` |
@@ -70,6 +71,11 @@ expose it, so MusicFlow reads the already-downloaded response reflectively (no e
 if a future extractor version renames the field, normalisation for YouTube tracks is silently
 skipped and logged — playback is unaffected.
 
+**Songs without loudness data** (Audius, SoundCloud, hearthis.at): `TrackLoudnessMeter` measures them
+while they play (BS.1770, audio unchanged) and `MusicService` levels them through the player volume, at
+most 1.6 dB/s. A song starts at −10 LUFS, or at its measured level when played again in the session.
+Local files, direct links and radio are not measured this way.
+
 **Keeping the extractor current — up to the phone.** Installed apps follow those releases on
 their own: `UpdateJobService` (JobScheduler, every ~6 h when online and the battery is not low)
 checks GitHub Releases and, with *Install updates automatically* on, downloads the APK, verifies
@@ -123,6 +129,21 @@ the app (`app_name=MusicFlow`), as Audius asks third-party apps to.
   development environment cannot reach Audius, so the provider was written against the
   documented API shape and checked on GitHub.
 
+## hearthis.at
+
+DJ mixes, sets, podcasts and tracks from their authors, through the documented public read API
+(<https://hearthis.at/api/>), without an account. Requests carry a User-Agent naming the app and version,
+as the documentation asks.
+
+* **Search**: tracks, profiles and sets (`/search/?type=tracks|user|playlists`, 20 per page). Pick
+  *hearthis.at* in the source chips. Pasted `hearthis.at/<user>/<track>/` and `hearthis.at/set/<id>/` links open directly.
+* **Ids**: `ht:<user>/<track>`, `htu:<user>`, `hts:<set id>-<user id>`: the site's own permalinks.
+* **Streams**: `stream_url` carries a signature, so the track is read again right before playing.
+  The bitrate is shown only when the API states one; never "lossless".
+* **Left out**: live broadcasts and tracks only for an author's paying fans.
+* **Downloads**: not offered. Authors allow or forbid downloads per track there.
+* **Tests**: `HearThisTest`; live check `HearThisLiveTest` (opt-in).
+
 ## Smart fallback
 
 When a track fails with a permanent error (removed, region-locked, not supported) or with
@@ -131,7 +152,7 @@ an alternative. `MusicService` tries, in order:
 1. an on-device copy;
 2. another upload of the song on YouTube Music, e.g. the artist's "Topic" audio, which is rarely
    age-restricted when the music video is. Skipped after a bot check, which refuses the whole IP;
-3. SoundCloud, then Audius.
+3. SoundCloud, then Audius, then hearthis.at (playback only, not downloads).
 
 Switched-off sources are skipped, and so is the failing track itself. All sources are searched
 at once, and up to three matching candidates per source are resolved at once (the artist's audio

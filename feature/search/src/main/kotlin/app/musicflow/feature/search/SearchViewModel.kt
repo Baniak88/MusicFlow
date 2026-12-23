@@ -99,6 +99,7 @@ class SearchViewModel @Inject constructor(
                 onSuccess = { ResultsState(q, filter, SearchRepository.dedupe(emptyList(), it.items), nextPageToken = it.nextPageToken, correctedQuery = it.correctedQuery, source = source) },
                 onFailure = { ResultsState(q, filter, error = it, source = source) },
             )
+            if (result.getOrNull()?.continues == true) loadMore()
         }
     }
 

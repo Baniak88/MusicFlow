@@ -56,7 +56,7 @@ private class PagedProvider : MusicProvider, SearchProvider {
         // Like a blocking network call: it finishes even after its coroutine was cancelled.
         if (query == "slow") kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) { kotlinx.coroutines.delay(1_000) }
         return when (pageToken) {
-            null -> SearchPage(query, filter, listOf(t(1), t(2)), "p2", correctedQuery = if (query == "avici") "avicii" else null)
+            null -> SearchPage(query, filter, listOf(t(1), t(2)), "p2", correctedQuery = if (query == "avici") "avicii" else null, continues = query == "split")
             // Page 2 repeats id 2 and the same song as 1 under another id: both must be dropped.
             "p2" -> SearchPage(query, filter, listOf(t(2), MediaItemSummary.TrackItem(Track(MediaId("yt:99"), "Song 1 (Official Video)", listOf(ArtistRef(null, "A")))), t(3)), null)
             else -> error("bad token")
@@ -130,6 +130,12 @@ class SearchViewModelTest {
         assertThat(provider.searchCalls).isEqualTo(2)
         assertThat(vm.history.value).containsExactly("songs")
         job.cancel()
+    }
+
+    @Test fun unfinishedFirstPageIsCompletedWithoutScrolling() = runTest(dispatcher) {
+        vm.submit("split"); advanceUntilIdle()
+        assertThat(vm.results.value.items.map { it.id.value }).containsExactly("yt:1", "yt:2", "yt:3").inOrder()
+        assertThat(vm.results.value.loadingMore).isFalse()
     }
 
     @Test fun didYouMeanAndPlayingFromResults() = runTest(dispatcher) {

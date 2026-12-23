@@ -223,6 +223,24 @@ class MusicBrainzTest {
 }
 
 class MusicBrainzRetryTest {
+    @Test fun searchingEverythingShowsSongsAfterOneRequest() = runBlocking {
+        MockWebServer().apply {
+            enqueue(MockResponse().setBody("""{"count":1,"offset":0,"recordings":[{"id":"r1","score":100,"title":"Karma Police","length":264066,"artist-credit":[{"name":"Radiohead","artist":{"id":"a1","name":"Radiohead"}}]}]}"""))
+            enqueue(MockResponse().setBody("""{"count":1,"offset":0,"artists":[{"id":"a1","score":100,"name":"Radiohead"}]}"""))
+            enqueue(MockResponse().setResponseCode(404)) // albums fail: the rest is still shown
+        }.use { s ->
+            val p = MusicBrainzProvider(OkHttpClient(), DiagnosticsLog(), null, "UA", s.url("/ws/2/"), minIntervalMs = 0, clock = { 0L })
+            val first = p.search("karma police", SearchFilter.ALL)
+            assertThat(s.requestCount).isEqualTo(1)
+            assertThat(first.items.map { it.id.value }).containsExactly("mbr:r1")
+            assertThat(first.continues).isTrue()
+            val rest = p.search("karma police", SearchFilter.ALL, first.nextPageToken)
+            assertThat(rest.items.map { it.id.value }).containsExactly("mba:a1")
+            assertThat(rest.nextPageToken).isNull()
+            assertThat(rest.continues).isFalse()
+        }
+    }
+
     @Test fun busyServerIsRetriedThenSucceeds() = runBlocking {
         MockWebServer().apply {
             enqueue(MockResponse().setResponseCode(503).setHeader("Retry-After", "0"))
